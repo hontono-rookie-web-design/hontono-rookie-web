@@ -1,3 +1,4 @@
+import ParticipationCardEntry from "@/components/sections/ParticipationCardEntry";
 import About from "@/components/About";
 import Hero from "@/components/Hero";
 import Rules from "@/components/Rules";
@@ -13,6 +14,8 @@ export default function Home() {
   return (
     <div className="flex min-h-screen w-full min-w-0 flex-col items-center">
       <Hero />
+
+      <ParticipationCardEntry />
 
       <About />
 

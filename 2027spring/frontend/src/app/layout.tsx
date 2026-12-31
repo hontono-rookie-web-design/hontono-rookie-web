@@ -1,3 +1,4 @@
+import { publishedCountStages } from "@/config/voteCounts";
 import Navigation from "@/components/Navigation";
 import { CONFIG } from "@/config/config";
 import ScrollVisibility from "@/components/ScrollVisibility";
@@ -60,7 +61,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full">
-        <Navigation>{children}</Navigation>
+        <Navigation showVoteCounts={publishedCountStages().length > 0}>{children}</Navigation>
 
         <GoogleAnalytics gaId={CONFIG.googleAnalyticsId} />
         <ScrollVisibility />

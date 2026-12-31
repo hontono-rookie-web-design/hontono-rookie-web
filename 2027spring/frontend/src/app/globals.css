@@ -33,6 +33,10 @@
 
 /* 未移行のコンポーネントでも同じ変数名を使えるよう、常に出力する。 */
 @theme static {
+  /* 仮テンプレートの描画色（6桁のHEX形式。画面の明暗に依存しない） */
+  --color-card-default-text: #222222;
+  --color-card-default-mark: #ff0208;
+
   /* ページ、本文、補足、境界線 */
   --color-background: var(--color-base-100);
   --color-foreground: var(--color-base-content);

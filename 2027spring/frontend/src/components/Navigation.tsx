@@ -1,7 +1,7 @@
 "use client";
 
 import { CONFIG } from "@/config/config";
-import { Home, Menu, Music, Star, Vote, X } from "lucide-react";
+import { Home, ImagePlus, Menu, Music, Star, Vote, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
@@ -33,7 +33,13 @@ const sections = [
       ["/submissions/vote/preliminaries", "人気投票 予選"],
       ["/submissions/vote/finals", "人気投票 決勝"],
       ["/submissions/vote/special", "人気投票 SPステージ"],
+      ["/submissions/vote/counts", "人気投票 投票数"],
     ],
+  },
+  {
+    title: "参加表明カード",
+    icon: ImagePlus,
+    links: [["/participation-card", "参加表明カードメーカー"]],
   },
   {
     title: "二次創作",
@@ -56,7 +62,13 @@ const sections = [
   },
 ] as const;
 
-export default function Navigation({ children }: { children: React.ReactNode }) {
+export default function Navigation({
+  children,
+  showVoteCounts = false,
+}: {
+  children: React.ReactNode;
+  showVoteCounts?: boolean;
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
   const opener = useRef<HTMLButtonElement>(null);
@@ -146,6 +158,7 @@ export default function Navigation({ children }: { children: React.ReactNode }) 
                   {section.title}
                 </li>
                 {section.links.map(([href, label]) => {
+                  if (href === "/submissions/vote/counts" && !showVoteCounts) return null;
                   const current =
                     pathname === href || (href !== "/" && pathname?.startsWith(href + "/"));
                   return (
