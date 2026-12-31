@@ -26,12 +26,15 @@ export default function RandomGroupButton({
 
   return (
     <button
+      type="button"
+      disabled={groups.length === 0}
       onClick={selectRandomGroup}
       className="
         text-xs py-1 px-3
-        rounded-md border
-        bg-blue-50 text-blue-700
-        hover:bg-blue-100
+        rounded-md border border-primary/30
+        bg-primary/10 text-foreground
+        enabled:hover:bg-primary/20 enabled:active:bg-primary/30
+        disabled:cursor-not-allowed disabled:opacity-50
         font-semibold
       "
     >

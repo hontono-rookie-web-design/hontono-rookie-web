@@ -111,12 +111,12 @@ export default function VideoList({
             placeholder="検索（タイトル・投稿者）"
             value={searchText}
             onChange={(e) => handleSearchChange(e.target.value)}
-            className="w-full sm:w-72 border rounded px-3 py-1.5 text-sm"
+            className="min-w-0 w-full sm:w-72 border border-border bg-card-background text-foreground rounded px-3 py-1.5 text-sm"
           />
         </div>
 
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={randomOrder ? "random" : sortType}
               onChange={(e) => {
@@ -124,7 +124,7 @@ export default function VideoList({
                 if (val === "random") return;
                 handleSortChange(val as SortType);
               }}
-              className="border rounded px-2 py-1 text-sm"
+              className="border border-border bg-card-background text-foreground rounded px-2 py-1 text-sm"
             >
               {randomOrder && <option value="random">ランダム</option>}
 
@@ -136,11 +136,11 @@ export default function VideoList({
             <button
               onClick={handleShuffle}
               className="
-                border rounded
+                border border-primary/30 rounded
                 px-3 py-1
                 text-sm
-                bg-blue-50 text-blue-700
-                hover:bg-blue-100
+                bg-primary/10 text-foreground
+                hover:bg-primary/20
                 font-semibold
                 active:scale-95 transition
               "
@@ -148,23 +148,23 @@ export default function VideoList({
               ランダムに並び替え
             </button>
           </div>
-          <div className="text-sm text-gray-600">{displayData.length}件</div>
+          <div className="text-sm text-muted">{displayData.length}件</div>
         </div>
       </div>
       {/* 空 */}
 
       {displayData.length === 0 && (
-        <div className="text-center py-20 text-gray-600">{emptyMessage}</div>
+        <div className="text-center py-20 text-muted">{emptyMessage}</div>
       )}
       {/* グリッド */}
 
       {displayData.length > 0 && (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 lg:gap-8">
             {visibleItems.map((video) => (
               <div
                 key={video.videoUrl}
-                className="flex flex-col group border border-gray-200 rounded-xl overflow-hidden transition hover:shadow-md"
+                className="group flex min-w-0 flex-col border border-border bg-card-background text-foreground rounded-xl overflow-hidden transition hover:shadow-md"
               >
                 <a href={video.videoUrl} target="_blank" className="flex flex-col">
                   <div className="relative aspect-video overflow-hidden">
@@ -172,7 +172,7 @@ export default function VideoList({
                       src={video.thumbnailUrl}
                       alt={video.title}
                       fill
-                      sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+                      sizes="(max-width: 767px) 50vw, (max-width: 1023px) 33vw, 20vw"
                       className="object-cover transition group-hover:scale-105"
                       loading="lazy"
                       unoptimized
@@ -180,11 +180,11 @@ export default function VideoList({
                   </div>
 
                   <div className="flex flex-col mt-2 px-2 pb-2">
-                    <h2 className="text-sm font-bold leading-snug line-clamp-2 min-h-[2.8rem] group-hover:underline">
+                    <h2 className="text-sm font-bold leading-snug wrap-anywhere line-clamp-2 min-h-[2.8rem] group-hover:underline">
                       {video.title}
                     </h2>
 
-                    <p className="text-xs text-gray-600 mt-1 truncate">{video.author}</p>
+                    <p className="text-xs text-muted mt-1 truncate">{video.author}</p>
                   </div>
                 </a>
               </div>

@@ -7,11 +7,11 @@ export default function Counting({ title }: { title: string }) {
         <Anchor size={48} className="animate-pulse" />
       </div>
 
-      <h1 className="text-3xl md:text-4xl font-extrabold text-slate-800 mb-4 tracking-tight">
+      <h1 className="text-3xl md:text-4xl font-extrabold text-base-content mb-4 tracking-tight">
         {title}
       </h1>
 
-      <p className="text-slate-500 font-medium leading-relaxed">
+      <p className="text-base-content/70 font-medium leading-relaxed">
         ただいま集計中です。
         <br className="hidden sm:block" />
         結果発表まで今しばらくお待ちください。

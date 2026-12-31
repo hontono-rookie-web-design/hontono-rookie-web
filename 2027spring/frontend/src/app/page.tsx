@@ -11,7 +11,7 @@ import Sponsors from "@/components/sections/Sponsors";
 
 export default function Home() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-between">
+    <div className="flex min-h-screen w-full min-w-0 flex-col items-center">
       <Hero />
 
       <About />
@@ -28,6 +28,6 @@ export default function Home() {
       <Contact />
 
       <Footer />
-    </main>
+    </div>
   );
 }

@@ -1,8 +1,8 @@
 import { AlertCircle } from "lucide-react";
-import Link from "next/link";
+import { CONFIG } from "@/config/config";
 
 export default function Rules() {
-  const ruleItems = [
+  const autumnRules = [
     {
       title: "参加資格について",
       content: (
@@ -80,19 +80,19 @@ export default function Rules() {
               動画説明欄に投稿者名と動画のタイトルの読みおよび以下の説明文をご記載ください。紹介放送で読み上げます。
               <strong>記号も含めて正確に</strong>お願いします。
             </li>
-            <div className="my-4 bg-slate-100 border-slate-200 pl-4 py-4">
+            <div className="my-4 bg-base-200 border-base-300 pl-4 py-4">
               例 <br />
               True Rookie5 (とぅるーるーきーふぁいぶ) <br />
               SynNightP (しんないとぴー)
             </div>
             <li>下記の文章を動画説明欄に記載してください。</li>
-            <div className="my-4 bg-slate-100 border-slate-200 pl-4 py-4">
+            <div className="my-4 bg-base-200 border-base-300 pl-4 py-4">
               「本楽曲は本当のルーキー祭り2026秋 DiscXX収録曲です。
               <br />
               下記公式Webサイトから人気投票に参加できます。」 <br />
               公式webサイト: https://2026autumn.hontono-rookie-web.workers.dev/
             </div>
-            <p className="text-slate-600 leading-relaxed text-sm mt-2">
+            <p className="text-base-content/80 leading-relaxed text-sm mt-2">
               ※収録Discは現時点で未定です。確定次第更新します。
             </p>
           </ul>
@@ -111,7 +111,7 @@ export default function Rules() {
             <li>本ルー参加作品を題材とした二次創作の制作および利用 </li>
           </ul>
 
-          <p className="text-slate-600 leading-relaxed text-sm mt-2">
+          <p className="text-base-content/80 leading-relaxed text-sm mt-2">
             本当の打ち上げ祭りおよびセレクションCDへの作品提供については、同意しない選択ができます。
             同意しない場合は、投稿作品に以下のタグをロックしてください。
           </p>
@@ -125,7 +125,7 @@ export default function Rules() {
             </li>
           </ul>
 
-          <p className="text-slate-600 leading-relaxed text-sm mt-2">
+          <p className="text-base-content/80 leading-relaxed text-sm mt-2">
             なお、
             <strong>
               本ルー参加作品を起点に二次創作者自身が新たに制作したイラストについては、Pへの個別確認を必要とせず、二次創作者が自由に公開・利用・頒布できるものとします。
@@ -133,18 +133,18 @@ export default function Rules() {
             本規約における「頒布」には、有償・無償を問わず、第三者への配布・提供を含みます。
           </p>
 
-          <p className="text-slate-600 leading-relaxed text-sm mt-2">
+          <p className="text-base-content/80 leading-relaxed text-sm mt-2">
             ただし、本ルー参加作品についてP以外に別途権利者が存在する場合、その権利者が有する権利については本規約の対象外とします。
             <strong>必要な場合は、各権利者の許諾を得てください。</strong>
           </p>
 
-          <p className="text-slate-600 leading-relaxed text-sm mt-2 mb-4">
+          <p className="text-base-content/80 leading-relaxed text-sm mt-2 mb-4">
             詳しいルールについては
             <a
               href="https://note.com/syn523/n/n15ed59e49077?sub_rt=share_pw"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-link font-medium hover:underline"
+              className="text-secondary font-medium hover:underline"
             >
               本当のルーキー祭り2026秋募集要項
             </a>
@@ -212,13 +212,13 @@ export default function Rules() {
       content: (
         <div>
           <h3 className="text-lg font-semibold mb-2">動画について</h3>
-          <p className="text-slate-600 leading-relaxed text-sm mt-2">
+          <p className="text-base-content/80 leading-relaxed text-sm mt-2">
             本投稿祭は初心者が参加しやすい環境を重視しています。
             <br />
             そのため、動画演出による競争を避ける目的で<strong>シンプルな動画</strong>
             での参加をお願いします。告知動画などに制約はありません。
           </p>
-          <p className="text-slate-600 leading-relaxed text-sm mt-2">
+          <p className="text-base-content/80 leading-relaxed text-sm mt-2">
             シンプルな動画の目安としては、
           </p>
           <ul className="list-disc list-outside ml-6 mt-2 mb-2 space-y-2">
@@ -241,16 +241,16 @@ export default function Rules() {
             href="https://nico.ms/sm46643101?ref=thumb_watch"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-link font-medium text-fg-brand hover:underline"
+            className="text-secondary font-medium text-fg-brand hover:underline"
           >
             本当のルーキー祭り2026秋告知曲　True Rookie5
           </a>
-          <p className="text-slate-600 leading-relaxed text-sm mt-2">
+          <p className="text-base-content/80 leading-relaxed text-sm mt-2">
             動画表現を厳密にルール化すると運営負担が大きくなるため、個別判断やパトロールは行いません。目安以外も許容しますが、参加者自身が趣旨を理解した上で判断してください。
             <br />
             なお、他参加者や視聴者から見て趣旨から大きく外れていると判断される場合があります。その場合の評価や反応については自己責任となります。
           </p>
-          <p className="text-slate-600 leading-relaxed text-sm mt-2">
+          <p className="text-base-content/80 leading-relaxed text-sm mt-2">
             凝ったMV作品を制作したい場合は、
             <strong>YouTubeや「本当のルーキー祭り2026秋二次創作」タグ</strong>
             をご活用ください。これらの動画から本投稿作品への誘導ありです。(逆もOK)
@@ -259,7 +259,7 @@ export default function Rules() {
           <p>
             <strong>生成AIによる楽曲の自動生成作品は参加できません。</strong>
           </p>
-          <p className="text-slate-600 leading-relaxed text-sm mt-2">例</p>
+          <p className="text-base-content/80 leading-relaxed text-sm mt-2">例</p>
           <ul className="list-disc list-outside ml-6 space-y-2">
             <li>Suno</li>
 
@@ -267,7 +267,7 @@ export default function Rules() {
 
             <li>その他AIへ指示を与えて生成した楽曲</li>
           </ul>
-          <p className="text-slate-600 leading-relaxed text-sm mt-2">
+          <p className="text-base-content/80 leading-relaxed text-sm mt-2">
             なお、<strong>制作補助としてのAI利用を一律に禁止するものではありません</strong>
             。判断が難しい場合は主催へご相談ください。
           </p>
@@ -275,21 +275,21 @@ export default function Rules() {
           <p>
             本投稿祭は<strong>未投稿の新曲</strong>を対象とします。
           </p>
-          <p className="text-slate-600 leading-relaxed text-sm mt-2">
+          <p className="text-base-content/80 leading-relaxed text-sm mt-2">
             他媒体を含め既投稿曲のRemix作品は参加できません。
           </p>
           <p>これは投稿作品数の増加による運営負荷を抑え、参加作品へ十分な対応を行うためです。</p>
           <p>
             また、Remixの定義を厳密に定めることは困難であり、判断基準の統一も難しいため、一律に対象外としています。
           </p>
-          <p className="text-slate-600 leading-relaxed text-sm mt-2">
+          <p className="text-base-content/80 leading-relaxed text-sm mt-2">
             告知動画や制作途中の公開などは問題ありません。
           </p>
           <h3 className="text-lg font-semibold mt-4 mb-2">オフボーカル・歌詞・BPMについて</h3>
           <p>
             本投稿祭の参加曲は後日開催予定の「本当のルーキー歌い手2026秋」の課題曲として使用されます。
           </p>
-          <p className="text-slate-600 leading-relaxed text-sm mt-2">
+          <p className="text-base-content/80 leading-relaxed text-sm mt-2">
             そのため<strong>以下の公開を必須</strong>とします。
           </p>
           <ul className="list-disc list-outside ml-6 mt-2 mb-2 space-y-2">
@@ -299,10 +299,10 @@ export default function Rules() {
 
             <li>BPMの記載</li>
           </ul>
-          <p className="text-slate-600 leading-relaxed text-sm mt-2">公開方法は自由です。</p>
+          <p className="text-base-content/80 leading-relaxed text-sm mt-2">公開方法は自由です。</p>
           <p>原曲ファイル、オフボーカルなど作品公開前に投稿してもOKです。</p>
           <p>(動画概要にリンクを貼るため)</p>
-          <p className="text-slate-600 leading-relaxed text-sm mt-2">例</p>
+          <p className="text-base-content/80 leading-relaxed text-sm mt-2">例</p>
           <ul className="list-disc list-outside ml-6 space-y-2">
             <li>ニコニ・コモンズ</li>
 
@@ -312,10 +312,10 @@ export default function Rules() {
 
             <li>ピアプロ</li>
           </ul>
-          <p className="text-slate-600 leading-relaxed text-sm mt-2">
+          <p className="text-base-content/80 leading-relaxed text-sm mt-2">
             なるべく期限の保存期限がないものが望ましいです。難しい場合はギガファイル便で良いです。
           </p>
-          <p className="text-slate-600 leading-relaxed text-sm mt-2 mb-4">
+          <p className="text-base-content/80 leading-relaxed text-sm mt-2 mb-4">
             動画説明欄などからアクセスできる状態にしてください。
           </p>
         </div>
@@ -325,7 +325,7 @@ export default function Rules() {
       title: "人気投票について",
       content: (
         <div>
-          <h3 className="text-lg font-bold text-slate-700 mb-2">投票に関する注意事項</h3>
+          <h3 className="text-lg font-bold text-base-content mb-2">投票に関する注意事項</h3>
 
           <ul className="list-disc list-outside ml-6 space-y-2">
             <li>
@@ -379,7 +379,7 @@ export default function Rules() {
               も行われます。
             </li>
           </ul>
-          <h3 className="text-lg font-bold text-slate-700 mt-4 mb-2">予選（Disc）</h3>
+          <h3 className="text-lg font-bold text-base-content mt-4 mb-2">予選（Disc）</h3>
 
           <ul className="list-disc list-outside ml-6 space-y-2">
             <li>
@@ -399,7 +399,7 @@ export default function Rules() {
             </li>
           </ul>
 
-          <h3 className="text-lg font-bold text-slate-700 mt-4 mb-2">決勝（Best）</h3>
+          <h3 className="text-lg font-bold text-base-content mt-4 mb-2">決勝（Best）</h3>
           <ul className="list-disc list-outside ml-6 space-y-2">
             <li>通過作品に対して同様の人気投票をします。</li>
             <li>スコアは全曲が公開されます。</li>
@@ -411,7 +411,7 @@ export default function Rules() {
       title: "exステージ・SPステージ",
       content: (
         <div>
-          <h3 className="text-lg font-bold text-slate-700 mb-2">exステージ</h3>
+          <h3 className="text-lg font-bold text-base-content mb-2">exステージ</h3>
 
           <ul className="list-disc list-outside ml-6 space-y-2">
             <li>
@@ -427,7 +427,7 @@ export default function Rules() {
             <li>合成音声を使用しない歌い手ボーカル作品も投稿できます。</li>
             <li>二次創作、紹介放送の対象になります。</li>
           </ul>
-          <h3 className="text-lg font-bold text-slate-700 mt-4 mb-2">SPステージ</h3>
+          <h3 className="text-lg font-bold text-base-content mt-4 mb-2">SPステージ</h3>
           <ul className="list-disc list-outside ml-6 space-y-2">
             <li>
               <strong>二次創作に参加した方</strong>
@@ -510,13 +510,7 @@ export default function Rules() {
 
             <li>
               指定の
-              <Link
-                href="/derivative/Postingform"
-                prefetch={false}
-                className="text-link font-medium hover:underline"
-              >
-                Googleフォーム
-              </Link>
+              Googleフォーム
               に投稿内容を入力してください。本サイトに反映されます。投稿者以外が入力しても構いません。
               <br />※ note投稿者はGoogleフォームへの回答は不要です。
             </li>
@@ -573,13 +567,7 @@ export default function Rules() {
 
             <li>
               指定の
-              <Link
-                href="/nfrs"
-                prefetch={false}
-                className="text-link font-medium hover:underline"
-              >
-                Googleフォーム
-              </Link>
+              Googleフォーム
               にて音源・紹介コメントを提出ください。
               <br />※応募者多数の場合抽選あり
             </li>
@@ -596,7 +584,7 @@ export default function Rules() {
               href="https://www.nfrsradio.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-link font-medium hover:underline"
+              className="text-secondary font-medium hover:underline"
             >
 	      https://www.nfrsradio.com
             </a>
@@ -608,33 +596,35 @@ export default function Rules() {
   ];
 
   return (
-    <section id="rules" className="w-full py-24 bg-base-100/50">
+    <section id="rules" className="scroll-mt-16 w-full py-14 md:py-24 bg-base-100/50">
       <div className="max-w-3xl mx-auto px-6">
         <div className="text-center mb-16">
           <h2 className="text-sm font-bold tracking-widest text-secondary uppercase mb-2">Rules</h2>
-          <h3 className="text-3xl md:text-4xl font-bold text-slate-800">参加ルール・要項</h3>
-          <p className="text-slate-500 mt-4 text-sm mt-6 flex items-center justify-center gap-2">
+          <h3 className="text-3xl md:text-4xl font-bold text-base-content">参加ルール・要項</h3>
+          <p className="text-base-content/80 text-sm mt-6 flex items-center justify-center gap-2">
             <AlertCircle size={16} className="text-accent" />
-            エントリー前に必ずすべての項目をご確認ください
+            {CONFIG.event.name}の参加資格・投稿方法・投票ルールは準備中です。
           </p>
         </div>
 
-        <div className="space-y-4">
-          {ruleItems.map((item, index) => (
+        <details className="space-y-4 wrap-anywhere">
+          <summary className="cursor-pointer font-semibold text-secondary">参考資料：2026秋の参加ルール・要項</summary>
+          <p className="text-sm font-bold">以下は過去の開催内容です。今回の応募条件や締切ではありません。</p>
+          {autumnRules.map((item, index) => (
             <div
               key={index}
-              className="collapse collapse-arrow bg-white border border-slate-100 shadow-sm"
+              className="collapse collapse-arrow bg-base-100 border border-base-300 shadow-sm"
             >
-              <input type="checkbox" name="rules-accordion" />
+              <input type="checkbox" name="rules-accordion" aria-label={item.title} />
 
-              <div className="collapse-title text-lg font-bold text-slate-700">{item.title}</div>
+              <div className="collapse-title text-lg font-bold text-base-content">{item.title}</div>
 
-              <div className="collapse-content text-slate-600 text-sm leading-relaxed border-t border-slate-50 pt-4">
+              <div className="collapse-content text-base-content/80 text-sm leading-relaxed border-t border-base-300 pt-4">
                 <div>{item.content}</div>
               </div>
             </div>
           ))}
-        </div>
+        </details>
       </div>
     </section>
   );

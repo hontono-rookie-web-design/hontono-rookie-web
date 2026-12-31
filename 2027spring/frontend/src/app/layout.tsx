@@ -1,5 +1,6 @@
 import Navigation from "@/components/Navigation";
 import { CONFIG } from "@/config/config";
+import ScrollVisibility from "@/components/ScrollVisibility";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
 import type { Metadata } from "next";
 import { Noto_Sans_JP } from "next/font/google";
@@ -62,6 +63,7 @@ export default function RootLayout({
         <Navigation>{children}</Navigation>
 
         <GoogleAnalytics gaId={CONFIG.googleAnalyticsId} />
+        <ScrollVisibility />
       </body>
     </html>
   );
