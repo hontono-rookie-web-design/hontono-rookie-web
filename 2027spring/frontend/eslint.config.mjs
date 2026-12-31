@@ -20,8 +20,17 @@ const eslintConfig = defineConfig([
     },
   },
 
-  // eslint-config-nextのデフォルトignoreを設定
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  // Next.jsおよびvinextのビルド成果物・自動生成ファイルを
+  // ESLintの検査対象から除外する。
+  globalIgnores([
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+    "dist/**",
+    ".vinext/**",
+    ".cloudflare/**",
+  ]),
 ]);
 
 export default eslintConfig;

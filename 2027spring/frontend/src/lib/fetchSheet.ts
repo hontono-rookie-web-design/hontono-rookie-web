@@ -27,35 +27,30 @@ function isDeleted(value: unknown): boolean {
 async function fetchSheetRows(
   spreadsheetId: string,
   label: string,
-  revalidate: number | false = false,
+  sheet: string | number = SHEET_INDEX,
 ): Promise<SheetRow[]> {
-  if (!spreadsheetId) {
-    console.error(`${label}: spreadsheet ID is not configured`);
-    return [];
+  if (!spreadsheetId || /^<.*>$/.test(spreadsheetId)) {
+    throw new Error(`${label}: spreadsheet ID is not configured`);
   }
 
   try {
-    const url = `https://opensheet.elk.sh/${spreadsheetId}/${SHEET_INDEX}`;
-    const response = await fetch(url, { next: { revalidate } });
-
+    // sheet はタブ番号（1始まり）またはタブ名
+    const url = `https://opensheet.elk.sh/${spreadsheetId}/${encodeURIComponent(String(sheet))}`;
+    const response = await fetch(url);
     if (!response.ok) {
-      console.error(`${label}: request failed with status ${response.status}`);
-      return [];
+      throw new Error(`${label}: request failed with status ${response.status}`);
     }
 
     const data: unknown = await response.json();
-    if (!Array.isArray(data)) {
-      console.error(`${label}: unexpected response (not an array)`);
-      return [];
-    }
-
-    return data.filter(
+    if (!Array.isArray(data) || !data.every(
       (row): row is SheetRow => typeof row === "object" && row !== null && !Array.isArray(row),
-    );
+    )) {
+      throw new Error(`${label}: unexpected sheet response`);
+    }
+    return data;
   } catch (error) {
     unstable_rethrow(error);
-    console.error(`${label}: failed to fetch sheet`, error);
-    return [];
+    throw error;
   }
 }
 

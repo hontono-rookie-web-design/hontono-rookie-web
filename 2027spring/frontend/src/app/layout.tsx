@@ -1,6 +1,6 @@
 import Navigation from "@/components/Navigation";
 import { CONFIG } from "@/config/config";
-import { GoogleAnalytics } from "@next/third-parties/google";
+import GoogleAnalytics from "@/components/GoogleAnalytics";
 import type { Metadata } from "next";
 import { Noto_Sans_JP } from "next/font/google";
 import "./globals.css";
@@ -11,11 +11,15 @@ const notoSansJP = Noto_Sans_JP({
   weight: ["400", "500", "700"],
 });
 
+const { name: title, description } = CONFIG.event;
+const { ogp } = CONFIG.images;
+const siteUrl = CONFIG.siteUrl.trim();
+
 export const metadata: Metadata = {
-  title: "本当のルーキー祭り2026秋",
-  description:
-    "ボカロPなどの新人クリエイターを対象とした楽曲投稿・投票イベント「本当のルーキー祭り2026秋」の特設サイト",
-  metadataBase: CONFIG.siteUrl ? new URL(CONFIG.siteUrl) : undefined,
+  title,
+  description,
+  metadataBase:
+    /^https?:\/\//i.test(siteUrl) && URL.canParse(siteUrl) ? new URL(siteUrl) : undefined,
   icons: {
     icon: [
       { url: "/icons/icon-72x72.png", sizes: "72x72", type: "image/png" },
@@ -30,18 +34,16 @@ export const metadata: Metadata = {
     apple: [{ url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" }],
   },
   openGraph: {
-    title: "本当のルーキー祭り2026秋",
-    description:
-      "ボカロPなどの新人クリエイターを対象とした楽曲投稿・投票イベント「本当のルーキー祭り2026春」の特設サイト",
-    images: [{ url: "/images/2026autumn_ogp.png" }],
+    title,
+    description,
+    images: [{ url: ogp.src, width: ogp.width, height: ogp.height }],
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "本当のルーキー祭り2026秋",
-    description:
-      "ボカロPなどの新人クリエイターを対象とした楽曲投稿・投票イベント「本当のルーキー祭り2026春」の特設サイト",
-    images: ["/images/2026autumn_ogp.png"],
+    title,
+    description,
+    images: [ogp.src],
   },
 };
 

@@ -5,7 +5,6 @@ import { EVENT_PHASES_SP, getCurrentPhaseSp } from "@/config/phase";
 import { fetchVideosSheet } from "@/lib/fetchSheet";
 
 export const dynamic = "force-static";
-export const revalidate = false;
 
 const TITLE = "楽曲一覧 SPステージ";
 

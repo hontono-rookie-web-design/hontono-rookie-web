@@ -7,6 +7,7 @@ import { fetchVideosSheet, fetchVotesSheet, type VideoSheetItem } from "@/lib/fe
 import { formatDate } from "@/lib/formatDate";
 import Image from "next/image";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 
 /* =========================
    表示ラベル
@@ -62,13 +63,17 @@ async function fetchVoteData() {
     fetchVotesSheet(CONFIG.voteformssheets.preliminaries.name),
   ]);
 
-  const videos = songs.filter((video): video is Video => video.group !== undefined);
+  const videos = songs.filter((video): video is Video =>
+    video.group !== undefined && Number.isSafeInteger(video.group) && video.group > 0,
+  );
   const groups = [...new Set(videos.map((v) => v.group))].sort((a, b) => a - b);
 
   return { videos, forms, groups };
 }
 
 export async function getGroups() {
+  // 投票開始前はグループを公開しない。集計中は既存のグループURLを維持する。
+  if (getViewPhase(getCurrentPhase()) === VIEW_PHASE.BEFORE) return [];
   const { groups } = await fetchVoteData();
   return groups;
 }
@@ -116,7 +121,8 @@ export default async function VoteContent({ group }: { group?: number }) {
   /* =========================
      group
   ========================= */
-  const activeGroup = group !== undefined && groups.includes(group) ? group : (groups[0] ?? null);
+  if (group !== undefined && !groups.includes(group)) notFound();
+  const activeGroup = group ?? groups[0] ?? null;
 
   const displayVideos = activeGroup === null ? [] : videos.filter((v) => v.group === activeGroup);
 

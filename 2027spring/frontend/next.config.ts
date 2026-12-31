@@ -15,6 +15,22 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      // 後勝ちのため、汎用ルールは先に、個別ルールは後に置く。
+      // SSG で生成した HTML ページ: ブラウザには再検証させ、CDN ではキャッシュする
+      {
+        source: "/(.*)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      // フェーズ・締切・配信予定に関わるページは古い応答を再利用しない。
+      // 静的ページの内容やグループ変更には再ビルド・再デプロイが必要。
+      ...["/", "/submissions/:path*", "/derivative/Postingform", "/derivative/streams", "/nfrs"].map(
+        (source) => ({ source, headers: [{ key: "Cache-Control", value: "no-store" }] }),
+      ),
       // ビルド済み静的アセット（ハッシュ付き）: 長期キャッシュ
       {
         source: "/_next/static/:path*",
@@ -64,60 +80,8 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      // トップページは常に最新を優先
-      {
-        source: "/",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "max-age=0, must-revalidate",
-          },
-        ],
-      },
-      // 投稿作品ページは1時間キャッシュ
-      {
-        source: "/submissions/songs/:path*",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=3600, must-revalidate",
-          },
-        ],
-      },
-      // 投票ページは1時間キャッシュ
-      {
-        source: "/submissions/vote/:path*",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=3600, must-revalidate",
-          },
-        ],
-      },
-      // 二次創作提出ページは1時間キャッシュ
-      {
-        source: "/derivative/Postingform",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=3600, must-revalidate",
-          },
-        ],
-      },
-      // その他の HTMLページは常に最新を優先（必要ならここを s-maxage 等に調整）
-      {
-        source: "/(.*)",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "no-cache, must-revalidate, max-age=0",
-          },
-        ],
-      },
     ];
   },
 };
 
 export default nextConfig;
-
-import("@opennextjs/cloudflare").then((m) => m.initOpenNextCloudflareForDev());
