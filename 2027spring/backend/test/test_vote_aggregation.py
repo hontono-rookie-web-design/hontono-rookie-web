@@ -23,4 +23,3 @@ def test_aggregate_votes():
 
     assert result == expected
     assert all(song["グループ曲数"] == len(votes[0]) - 2 for song in result)
-

@@ -579,7 +579,7 @@ export default function Rules() {
               <br />1日1曲と紹介コメントを放送中。ナレーター：MAYUっきー様
 	    </li>
             <li>
-	     後援   
+	     後援
             <a
               href="https://www.nfrsradio.com"
               target="_blank"
