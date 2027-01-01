@@ -77,6 +77,7 @@ export default function IllustrationsContent({ initialItems }: Props) {
       <div className="w-full max-w-6xl mb-4">
         <input
           type="text"
+          aria-label="検索"
           placeholder="検索"
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
@@ -86,7 +87,7 @@ export default function IllustrationsContent({ initialItems }: Props) {
       {/* EMPTY */}
 
       {displayData.length === 0 && (
-        <div className="flex justify-center items-center min-h-[40vh] text-gray-600 w-full max-w-6xl">
+        <div className="flex justify-center items-center min-h-[40vh] text-muted w-full max-w-6xl">
           二次創作（イラスト）はまだありません。
         </div>
       )}
@@ -126,18 +127,18 @@ export default function IllustrationsContent({ initialItems }: Props) {
                 </a>
                 {/* 作者 */}
 
-                <p className="text-xs sm:text-sm text-gray-700 mt-1 font-medium line-clamp-1 min-h-[1.5rem]">
+                <p className="text-xs sm:text-sm text-foreground mt-1 font-medium line-clamp-1 min-h-[1.5rem]">
                   {item.creator}
                 </p>
                 {/* Original */}
 
                 {item.originalUrl && (
-                  <p className="text-xs text-gray-500 mt-1 line-clamp-2 min-h-[2rem]">
+                  <p className="text-xs text-muted mt-1 line-clamp-2 min-h-[2rem]">
                     Original:
                     <a
                       href={item.originalUrl}
                       target="_blank"
-                      className="underline hover:text-gray-700"
+                      className="underline hover:text-foreground"
                     >
                       元作品を見る
                     </a>

@@ -108,6 +108,7 @@ export default function VideoList({
         <div className="flex justify-start">
           <input
             type="text"
+            aria-label="タイトル・投稿者で検索"
             placeholder="検索（タイトル・投稿者）"
             value={searchText}
             onChange={(e) => handleSearchChange(e.target.value)}
@@ -118,6 +119,7 @@ export default function VideoList({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <select
+              aria-label="並び順"
               value={randomOrder ? "random" : sortType}
               onChange={(e) => {
                 const val = e.target.value;
@@ -168,15 +170,17 @@ export default function VideoList({
               >
                 <a href={video.videoUrl} target="_blank" className="flex flex-col">
                   <div className="relative aspect-video overflow-hidden">
-                    <Image
-                      src={video.thumbnailUrl}
-                      alt={video.title}
-                      fill
-                      sizes="(max-width: 767px) 50vw, (max-width: 1023px) 33vw, 20vw"
-                      className="object-cover transition group-hover:scale-105"
-                      loading="lazy"
-                      unoptimized
-                    />
+                    {video.thumbnailUrl && (
+                      <Image
+                        src={video.thumbnailUrl}
+                        alt={video.title}
+                        fill
+                        sizes="(max-width: 767px) 50vw, (max-width: 1023px) 33vw, 20vw"
+                        className="object-cover transition group-hover:scale-105"
+                        loading="lazy"
+                        unoptimized
+                      />
+                    )}
                   </div>
 
                   <div className="flex flex-col mt-2 px-2 pb-2">

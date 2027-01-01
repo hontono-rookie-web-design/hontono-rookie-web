@@ -96,18 +96,19 @@ export default function ArticlesContent({ initialData }: Props) {
       <div className="text-center mb-8 w-full max-w-[760px]">
         <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold">note記事</h1>
 
-        <p className="text-xs sm:text-sm text-gray-600 mt-2">
+        <p className="text-xs sm:text-sm text-muted mt-2">
           「{CONFIG.event.name}
           」に関するnote記事を掲載しています。
         </p>
 
-        <div className="mt-4 border-b border-gray-200 w-full" />
+        <div className="mt-4 border-b border-border w-full" />
       </div>
       {/* 検索 */}
 
       <div className="w-full max-w-[760px] mb-4 flex">
         <input
           type="text"
+          aria-label="検索"
           placeholder="検索"
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
@@ -117,7 +118,7 @@ export default function ArticlesContent({ initialData }: Props) {
       {/* EMPTY */}
 
       {displayData.length === 0 && (
-        <div className="text-center py-20 text-gray-600 w-full max-w-[760px]">
+        <div className="text-center py-20 text-muted w-full max-w-[760px]">
           note記事はまだありません。
         </div>
       )}
@@ -139,7 +140,7 @@ export default function ArticlesContent({ initialData }: Props) {
             return (
               <div
                 key={i}
-                className="group w-full max-w-[760px] rounded-xl bg-white p-3 sm:p-4 shadow-sm hover:shadow-md transition"
+                className="group w-full max-w-[760px] rounded-xl bg-card-background p-3 sm:p-4 shadow-sm hover:shadow-md transition"
               >
                 <div className="flex gap-3 sm:gap-4 w-full">
                   {/* サムネ */}
@@ -189,7 +190,7 @@ export default function ArticlesContent({ initialData }: Props) {
                         <a
                           href={item.userUrl}
                           target="_blank"
-                          className="text-sm text-gray-700 font-medium truncate hover:underline"
+                          className="text-sm text-foreground font-medium truncate hover:underline"
                         >
                           {item.author}
                         </a>
@@ -197,7 +198,7 @@ export default function ArticlesContent({ initialData }: Props) {
 
                       {/* 投稿日 */}
 
-                      <p className="text-xs text-gray-500 mt-1">{formatDate(item.publishedAt)}</p>
+                      <p className="text-xs text-muted mt-1">{formatDate(item.publishedAt)}</p>
                     </div>
                   </div>
                 </div>

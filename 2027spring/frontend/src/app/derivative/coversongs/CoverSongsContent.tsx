@@ -75,18 +75,19 @@ export default function CoverSongsContent({ initialData }: { initialData: Item[]
       <div className="text-center mb-8 w-full max-w-[760px]">
         <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold">二次創作（歌ってみた）</h1>
 
-        <p className="text-xs sm:text-sm text-gray-600 mt-2">
+        <p className="text-xs sm:text-sm text-muted mt-2">
           「{CONFIG.event.name}
           」の歌ってみた作品を掲載しています。
         </p>
 
-        <div className="mt-4 border-b border-gray-200 w-full" />
+        <div className="mt-4 border-b border-border w-full" />
       </div>
       {/* 検索 */}
 
       <div className="w-full max-w-[760px] mb-4 flex">
         <input
           type="text"
+          aria-label="検索"
           placeholder="検索"
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
@@ -96,7 +97,7 @@ export default function CoverSongsContent({ initialData }: { initialData: Item[]
       {/* EMPTY */}
 
       {displayData.length === 0 && (
-        <div className="text-center py-20 text-gray-600 w-full max-w-[760px]">
+        <div className="text-center py-20 text-muted w-full max-w-[760px]">
           二次創作（歌ってみた）はまだありません。
         </div>
       )}
@@ -114,7 +115,7 @@ export default function CoverSongsContent({ initialData }: { initialData: Item[]
             return (
               <div
                 key={i}
-                className="group w-full max-w-[760px] rounded-xl bg-white p-3 sm:p-4 shadow-sm hover:shadow-md transition"
+                className="group w-full max-w-[760px] rounded-xl bg-card-background p-3 sm:p-4 shadow-sm hover:shadow-md transition"
               >
                 <div className="flex gap-3 sm:gap-4 w-full">
                   {/* サムネ */}
@@ -147,12 +148,12 @@ export default function CoverSongsContent({ initialData }: { initialData: Item[]
                       </a>
 
                       <div className="flex items-center justify-between mt-1 gap-2">
-                        <p className="text-xs sm:text-sm text-gray-700 font-medium truncate">
+                        <p className="text-xs sm:text-sm text-foreground font-medium truncate">
                           {item.creator}
                         </p>
 
                         {item.service && item.service !== "その他" && (
-                          <span className="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-700 shrink-0">
+                          <span className="text-xs px-2 py-1 rounded-full bg-base-200 text-foreground shrink-0">
                             {item.service}
                           </span>
                         )}
@@ -161,12 +162,12 @@ export default function CoverSongsContent({ initialData }: { initialData: Item[]
 
                     <div className="mt-2 sm:mt-3 flex flex-col gap-2 w-full">
                       {item.originalUrl && (
-                        <div className="bg-gray-50 px-3 py-2 rounded-lg text-xs text-gray-600 w-full min-w-0">
+                        <div className="bg-base-200 px-3 py-2 rounded-lg text-xs text-muted w-full min-w-0">
                           <a
                             href={item.originalUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="block truncate underline hover:text-gray-800"
+                            className="block truncate underline hover:text-foreground"
                           >
                             元作品を見る
                           </a>

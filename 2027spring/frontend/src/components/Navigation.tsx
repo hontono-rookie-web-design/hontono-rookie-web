@@ -122,7 +122,8 @@ export default function Navigation({
         <main className="flex flex-1 flex-col">{children}</main>
       </div>
 
-      <div className="drawer-side z-[100]">
+      {/* 開く時は visibility の遅延をなくし、閉じるボタンにフォーカスできるようにする。 */}
+      <div className={`drawer-side z-[100] ${isOpen ? "transition-opacity" : ""}`}>
         <button
           type="button"
           tabIndex={-1}

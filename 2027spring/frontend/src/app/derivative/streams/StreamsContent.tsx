@@ -71,7 +71,7 @@ function Card({
   const img = item.imageUrl?.trim() || CONFIG.images.defaultIllustration;
 
   return (
-    <div className="flex flex-col group border border-gray-200 rounded-xl overflow-hidden transition hover:shadow-md bg-white">
+    <div className="flex flex-col group border border-border rounded-xl overflow-hidden transition hover:shadow-md bg-card-background">
       <a href={item.workUrl} target="_blank" rel="noopener noreferrer" className="flex flex-col">
         <div className="relative aspect-video overflow-hidden">
           <Image
@@ -115,7 +115,7 @@ function Card({
             {item.title}
           </h2>
 
-          <p className="text-xs text-gray-600 mt-1 truncate">{item.creator}</p>
+          <p className="text-xs text-muted mt-1 truncate">{item.creator}</p>
         </div>
       </a>
     </div>
@@ -247,12 +247,12 @@ export default function StreamsContent({
         <div className="text-center mb-8">
           <h1 className="text-3xl md:text-4xl font-bold">紹介配信</h1>
 
-          <p className="text-sm text-gray-500 mt-1">
+          <p className="text-sm text-muted mt-1">
             「{CONFIG.event.name}
             」の紹介配信を掲載しています。
           </p>
 
-          <div className="mt-4 border-b border-gray-200 w-full" />
+          <div className="mt-4 border-b border-border w-full" />
         </div>
         {/* ========================= 予定 ========================= */}
 
@@ -260,7 +260,7 @@ export default function StreamsContent({
           <h2 className="text-xl font-bold mb-4">紹介配信予定</h2>
 
           {sorted.length === 0 ? (
-            <div className="text-center py-10 text-gray-500">紹介配信予定はまだありません。</div>
+            <div className="text-center py-10 text-muted">紹介配信予定はまだありません。</div>
           ) : (
             <>
               {/* カレンダー */}
@@ -278,7 +278,7 @@ export default function StreamsContent({
 
                       <div className="grid grid-cols-7 gap-1 text-xs">
                         {["日", "月", "火", "水", "木", "金", "土"].map((w) => (
-                          <div key={w} className="text-center text-gray-500 text-[10px]">
+                          <div key={w} className="text-center text-muted text-[10px]">
                             {w}
                           </div>
                         ))}
@@ -324,7 +324,7 @@ export default function StreamsContent({
               <div className="relative">
                 <button
                   onClick={() => scrollBy(-1)}
-                  className="hidden sm:block absolute left-0 top-1/2 -translate-y-1/2 z-10 bg-white/70 px-2 rounded"
+                  className="hidden sm:block absolute left-0 top-1/2 -translate-y-1/2 z-10 bg-card-background/70 px-2 rounded"
                 >
                   ‹
                 </button>
@@ -339,7 +339,7 @@ export default function StreamsContent({
 
                 <button
                   onClick={() => scrollBy(1)}
-                  className="hidden sm:block absolute right-0 top-1/2 -translate-y-1/2 z-10 bg-white/70 px-2 rounded"
+                  className="hidden sm:block absolute right-0 top-1/2 -translate-y-1/2 z-10 bg-card-background/70 px-2 rounded"
                 >
                   ›
                 </button>
@@ -354,7 +354,7 @@ export default function StreamsContent({
           <h2 className="text-xl font-bold mb-4">紹介配信アーカイブ</h2>
 
           {archive.length === 0 ? (
-            <div className="text-center py-10 text-gray-500">
+            <div className="text-center py-10 text-muted">
               紹介配信アーカイブはまだありません。
             </div>
           ) : (

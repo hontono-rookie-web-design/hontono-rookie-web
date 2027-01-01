@@ -36,23 +36,23 @@ export default async function Page() {
   }));
 
   return (
-    <main className="flex justify-center">
+    <div className="flex justify-center">
       <div className="w-full max-w-6xl px-4 py-6">
         {/* ヘッダー */}
 
         <div className="text-center mb-8">
           <h1 className="text-3xl md:text-4xl font-bold leading-tight">{TITLE}</h1>
 
-          <p className="text-sm text-gray-500 mt-1">
+          <p className="text-sm text-muted mt-1">
             「{CONFIG.event.name}
             」のルーキー参加楽曲を掲載しています。
           </p>
 
-          <div className="mt-4 border-b border-gray-200 w-full" />
+          <div className="mt-4 border-b border-border w-full" />
         </div>
 
         <VideoList videos={videos} emptyMessage="ルーキー楽曲はまだありません。" />
       </div>
-    </main>
+    </div>
   );
 }

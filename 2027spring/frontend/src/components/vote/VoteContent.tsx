@@ -219,14 +219,16 @@ export default async function VoteContent({ stage, group }: { stage: VoteStage; 
                 {/* サムネ */}
 
                 <div className="overflow-hidden rounded relative w-14 h-10 sm:w-12 sm:h-8">
-                  <Image
-                    src={video.thumbnailUrl}
-                    alt={video.title}
-                    fill
-                    sizes="56px"
-                    className="object-cover transition-transform duration-200 group-hover:scale-105"
-                    unoptimized
-                  />
+                  {video.thumbnailUrl && (
+                    <Image
+                      src={video.thumbnailUrl}
+                      alt={video.title}
+                      fill
+                      sizes="56px"
+                      className="object-cover transition-transform duration-200 group-hover:scale-105"
+                      unoptimized
+                    />
+                  )}
                 </div>
                 {/* タイトル */}
 
@@ -306,14 +308,16 @@ export default async function VoteContent({ stage, group }: { stage: VoteStage; 
           >
             <div className="flex gap-4">
               <div className="overflow-hidden rounded relative w-40 h-24">
-                <Image
-                  src={item.thumbnailUrl}
-                  alt={item.title}
-                  fill
-                  sizes="160px"
-                  className="object-cover group-hover:scale-105"
-                  unoptimized
-                />
+                {item.thumbnailUrl && (
+                  <Image
+                    src={item.thumbnailUrl}
+                    alt={item.title}
+                    fill
+                    sizes="160px"
+                    className="object-cover group-hover:scale-105"
+                    unoptimized
+                  />
+                )}
               </div>
 
               <div className="flex flex-col flex-1 min-w-0">
