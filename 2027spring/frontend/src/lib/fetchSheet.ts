@@ -1,5 +1,6 @@
 import { canPublishCounts, countSheets } from "@/config/voteCounts";
 import type { VoteStage } from "@/components/vote/voteConfig";
+import { parsePositiveInteger } from "./parsePositiveInteger";
 import { parseVoteCounts, type VoteCountsSheet } from "./parseVoteCounts";
 import { CONFIG } from "@/config/config";
 import { unstable_rethrow } from "next/navigation";
@@ -10,13 +11,6 @@ const SHEET_INDEX = 1;
 
 function asString(value: unknown): string {
   return typeof value === "string" ? value : value == null ? "" : String(value);
-}
-
-function asOptionalNumber(value: unknown): number | undefined {
-  if (value === "" || value == null) return undefined;
-
-  const number = Number(value);
-  return Number.isFinite(number) ? number : undefined;
 }
 
 function isExcluded(value: unknown): boolean {
@@ -71,6 +65,7 @@ export async function fetchDerivativeSheet(category: string): Promise<Derivative
   const data = await fetchSheetRows(CONFIG.derivativesheets.spreadsheetId, "fetchDerivativeSheet");
 
   return data
+    .filter((row) => row.check === 1 || row.check === "1")
     .filter((row) => asString(row.category) === category)
     .filter((row) => !isDeleted(row.deleted))
     .map((row) => ({
@@ -147,8 +142,8 @@ export async function fetchVideosSheet(
       description: asString(row.description),
       videoUrl: asString(row.video_url),
       thumbnailUrl: asString(row.thumbnail_url),
-      group: stage ? asOptionalNumber(row[stage.group_id]) : undefined,
-      rank: stage ? asOptionalNumber(row[stage.rank]) : undefined,
+      group: stage ? parsePositiveInteger(row[stage.group_id]) : undefined,
+      rank: stage ? parsePositiveInteger(row[stage.rank]) : undefined,
     }));
 }
 
@@ -160,19 +155,33 @@ export type VoteSheetItem = {
   voteEndsAt?: string;
 };
 
+// 集計側で公開 ID を照合できる Google フォームの回答用 URL だけを掲載する。
+function publicFormUrl(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const text = value.trim();
+  const responder = /^https:\/\/docs\.google\.com\/forms\/(?:u\/\d+\/)?d\/e\/[\w-]+\/viewform\/?(?:[?#][^\s\\]*)?$/;
+  return responder.test(text) && URL.canParse(text) ? text : "";
+}
+
 export async function fetchVotesSheet(stage: string): Promise<VoteSheetItem[]> {
   const data = await fetchSheetRows(CONFIG.voteformssheets.spreadsheetId, "fetchVotesSheet");
-  return data
+  const forms = data
     .filter((row) => asString(row.stage) === stage)
     .filter((row) => !isDeleted(row.deleted))
     .map((row) => ({
-      group: asOptionalNumber(row.group_id) ?? 0,
-      formUrl: asString(row.form_url),
+      group: parsePositiveInteger(row.group_id) ?? 0,
+      formUrl: publicFormUrl(row.form_url),
       mylistUrl: asString(row.mylist_url),
       voteStartsAt: asString(row.vote_starts_at).replace(/^'/, "") || undefined,
       voteEndsAt: asString(row.vote_ends_at).replace(/^'/, "") || undefined,
     }))
     .filter((item) => item.group > 0);
+
+  // 同じ部門・組に複数の行がある場合、シートの行順で投票先を決めない。
+  if (new Set(forms.map((item) => item.group)).size !== forms.length) {
+    throw new Error("Duplicate voting form group");
+  }
+  return forms;
 }
 
 /**

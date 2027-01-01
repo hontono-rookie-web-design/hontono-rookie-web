@@ -339,7 +339,8 @@ def update_public_score(
 
         if (
             not video_id
-            or rank is None
+            or type(rank) is not int
+            or not 1 <= rank < 2**53
             or (public_rank_limit is not None and rank > public_rank_limit)
         ):
             continue

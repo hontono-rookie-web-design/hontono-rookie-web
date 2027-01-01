@@ -1,3 +1,5 @@
+import { parsePositiveInteger } from "./parsePositiveInteger";
+
 export type VoteCount = {
   group: number;
   count: number | null;
@@ -23,13 +25,14 @@ function toNumber(value: unknown): number | null {
 // 数字だけの列名や存在しない日付を集計日時と誤認しない。時差のない日時は日本時間。
 function timestamp(header: string) {
   const match =
-    /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2})(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/i.exec(
+    /^(\d{4})([/-])(\d{1,2})\2(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2})(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/i.exec(
       header.trim(),
     );
   if (!match) return NaN;
   const [
     ,
     year,
+    ,
     month,
     day,
     hour = "0",
@@ -65,6 +68,7 @@ export function parseVoteCounts(data: unknown): VoteCountsSheet {
 
   let latestColumn: string | undefined;
   let latestTime = -Infinity;
+  let duplicateLatest = false;
 
   for (const header of headers) {
     const time = timestamp(header);
@@ -72,16 +76,21 @@ export function parseVoteCounts(data: unknown): VoteCountsSheet {
     if (Number.isFinite(time) && time > latestTime) {
       latestColumn = header;
       latestTime = time;
+      duplicateLatest = false;
+    } else if (time === latestTime) {
+      duplicateLatest = true;
     }
   }
 
+  // 異なるタイムゾーン表記でも同じ取得時刻なら、列順で公開値を決めない。
+  if (duplicateLatest) throw new Error("Duplicate vote count timestamp");
   if (!latestColumn) {
     return { voteCounts: [] };
   }
 
   const voteCounts = rows
     .map((row) => ({
-      group: toNumber(row[GROUP_COLUMN]) ?? 0,
+      group: parsePositiveInteger(row[GROUP_COLUMN]) ?? 0,
       count: toNumber(row[latestColumn]),
     }))
     .filter((item) => Number.isInteger(item.group) && item.group > 0)

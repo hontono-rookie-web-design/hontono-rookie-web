@@ -12,6 +12,7 @@ export const countSheets = {
 
 export function canPublishCounts(stage: VoteStage) {
   return (
+    Object.hasOwn(VOTE_CONFIG, stage) &&
     (stage !== "special" || publishSpecial) &&
     VOTE_CONFIG[stage].getViewPhase() === VIEW_PHASE.DURING
   );

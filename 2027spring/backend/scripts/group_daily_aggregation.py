@@ -206,7 +206,8 @@ def add_response_count_column(
     else:
         header, data_rows = ["グループID"], []
 
-    if not header or header[0] != "グループID" or column_header in header:
+    if (not header or header[0] != "グループID" or column_header in header
+            or len(set(header)) != len(header)):
         raise ValueError("回答数シートの見出しが不正または重複しています")
     if datetime.fromisoformat(column_header).strftime("%z") != "+0900":
         raise ValueError("取得日時は日本時間で指定してください")
