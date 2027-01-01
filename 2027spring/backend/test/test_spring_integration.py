@@ -359,3 +359,83 @@ def test_sp_overlapping_searches(order):
             update("sp")
         assert [r for r in records if r["video_id"] in ("ex", "rookie")] == original
         assert next(r for r in records if r["video_id"] == "late")["deleted"] is True
+
+
+@pytest.mark.parametrize("env", list(utils.AppEnv))
+def test_sp_publication_defaults(env):
+    config = utils.read_config(env)
+    assert config["vote_response_aggregation"]["publish_sp"] is False
+    with pytest.raises(ValueError, match="SP"):
+        counts.check_stage("sp", config)
+
+
+def test_sp_group_forms_and_results(monkeypatch):
+    """SPの組分けからフォームの選択肢、内部集計、公開結果までを通信なしで確認する。"""
+    from scripts import setup_forms, vote_grouping_sp
+
+    config = utils.read_config(utils.AppEnv.DEVELOPMENT)
+    grouping = config["vote_grouping_sp"]
+    count, seed = grouping["group_num"], grouping["random_seed"]
+    rows = [
+        dict(video_id=f"sm{i}", title=f"曲_{i}", status="SP", excluded=False,
+             deleted=False, prelim_group_id=7, final_group_id=2, prelim_rank=1, final_rank=2)
+        for i in range(count * 4)
+    ]
+    rows.extend([
+        dict(rows[0], video_id="main", status="ルーキー"),
+        dict(rows[0], video_id="extra", status="EX"),
+        dict(rows[0], video_id="excluded", excluded="TRUE"),
+        dict(rows[0], video_id="deleted", deleted=True),
+    ])
+    eligible = vote_grouping_sp.select_sp_videos(rows, config["status"]["sp"])
+    assignments = groups.create_group_assignments(eligible, count, seed)
+    assert set(assignments) == {f"sm{i}" for i in range(count * 4)}
+    assert Counter(assignments.values()) == {i: 4 for i in range(1, count + 1)}
+    independent = [dict(row, prelim_group_id="", final_group_id="") for row in eligible]
+    assert groups.create_group_assignments(independent, count, seed) == assignments
+
+    with patch.object(sheet_client, "update_sheet_columns") as update:
+        groups.update_group_ids(None, rows, assignments, vote_grouping_sp.GROUP_ID_COLUMN)
+    _, grouped, columns = update.call_args.args
+    assert columns == ["sp_group_id"]
+    assert all(row["prelim_group_id"] == 7 and row["final_group_id"] == 2 for row in grouped)
+
+    monkeypatch.setenv("TEMPLATE_FORM_ID", "fixture")
+    monkeypatch.setenv("FORMS_FOLDER_ID", "fixture")
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", "fixture")
+    with (
+        patch.object(setup_forms, "create_folder", return_value="folder"),
+        patch.object(setup_forms, "copy_file", return_value="form"),
+        patch.object(setup_forms, "move_file_to_folder"),
+        patch.object(setup_forms, "update_vote_form") as update_form,
+    ):
+        setup_forms.create_vote_forms(None, config, pd.DataFrame(grouped), "sp")
+    assert update_form.call_count == count
+    for i, call in enumerate(update_form.call_args_list, 1):
+        assert call.args[2] == config["vote_form"]["sp"]["title"] + str(i)
+        assert call.args[4] == [
+            f"{row['title']}_{row['video_id']}" for row in grouped if row["sp_group_id"] == i
+        ]
+
+    # 同点の1位が2件、次は3位。4位は内部集計だけに残す。
+    questions = {str(i): label for i, label in enumerate(update_form.call_args_list[0].args[4])}
+    responses = [
+        {"answers": {
+            key: {"textAnswers": {"answers": [{"value": f"{rank}位"}]}}
+            for key, rank in zip(questions, ranks)
+        }}
+        for ranks in [(1, 2, 3, 4), (2, 1, 3, 4)]
+    ]
+    ranking = votes.aggregate_votes(votes.convert_form_responses(responses, questions))
+    assert [(r["順位"], r["得点"]) for r in ranking] == [(1, 7), (1, 7), (3, 4), (4, 2)]
+    with patch.object(votes, "sheet_client") as client:
+        votes.update_rank(None, grouped, ranking, "sp")
+        assert [r["sp_rank"] for r in grouped if r["sp_group_id"] == 1] == [1, 1, 3, 4]
+        assert all(r["prelim_rank"] == 1 and r["final_rank"] == 2 for r in grouped)
+        votes.update_score(ranking, grouped, config, "sp")
+        assert [r["sp_score"] for r in client.update_sheet.call_args.args[1]] == [7, 7, 4, 2]
+        votes.update_public_score(ranking, grouped, config, "sp")
+        public = client.update_sheet.call_args.args[1]
+        assert [(r["順位"], r["スコア"], r["投票数"]) for r in public] == [
+            (1, 7, ""), (1, 7, ""), (3, 4, "")
+        ]
