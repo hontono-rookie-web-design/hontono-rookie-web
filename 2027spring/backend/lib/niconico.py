@@ -31,6 +31,7 @@ def fetch_all_videos(tag, limit=100):
     ]
 
     all_videos = []
+    seen = set()
     offset = 0
 
     while True:
@@ -49,12 +50,18 @@ def fetch_all_videos(tag, limit=100):
 
         data = res.json()["data"]
 
+        if not isinstance(data, list):
+            raise ValueError("動画一覧の形式が不正です")
         if not data:
             break
 
         # Change the HTML entity to the character ampersand
         # APIから取得したタイトル・概要欄のHTMLエンティティをデコードする
         for video in data:
+            video_id = video.get("contentId")
+            if not video_id or video_id in seen:
+                raise ValueError("動画IDが未設定または重複しています")
+            seen.add(video_id)
             for field in ("title", "description"):
                 if isinstance(video.get(field), str):
                     video[field] = unescape(video[field])

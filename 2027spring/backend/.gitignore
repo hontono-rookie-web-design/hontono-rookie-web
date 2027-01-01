@@ -1,0 +1,12 @@
+!.env.example
+*.json
+!data/test_vote_aggregation.json
+!data/test_vote_aggregation_invalid.json
+*.pem
+*.p12
+*.key
+*.backup
+*.local.*
+credentials/
+images/
+.pytest_cache/

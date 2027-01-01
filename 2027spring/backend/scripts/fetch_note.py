@@ -1,15 +1,11 @@
 import datetime
 import os
-import sys
 import time
 
 import pandas as pd
 import requests
-from dotenv import load_dotenv
 from gspread_dataframe import set_with_dataframe
 from lib import sheet_client, utils
-
-load_dotenv()
 
 
 def connect_sheet(spreadsheet_name, sheet_name):
@@ -34,17 +30,15 @@ def get_note_count(hashtag):
             response.raise_for_status()
 
             res = response.json()
-            count = res.get("data", {}).get("count", 0)
+            count = res["data"]["count"]
+            if type(count) is not int or count < 0:
+                raise ValueError("記事件数が不正です")
             return count
 
         except requests.exceptions.RequestException as e:
             print(f"リトライ中 ({i+1}/6): エラーが発生しました - {e}")
             time.sleep(5)
-        else:
-            break
-    else:
-        print("最大試行回数に到達しました。")
-        return 0
+    raise RuntimeError("記事件数の取得に失敗しました")
 
 
 # 記事の情報を取得
@@ -73,7 +67,9 @@ def get_data(hashtag, count):
                     response.raise_for_status()
                     res = response.json()
 
-                    notes = res.get("data", {}).get("notes", [])
+                    notes = res["data"]["notes"]
+                    if not isinstance(notes, list) or (not notes and i < count):
+                        raise ValueError("記事一覧の取得が不完全です")
                     if not notes:
                         break  # データが空なら終了
 
@@ -113,6 +109,8 @@ def get_data(hashtag, count):
                 except requests.exceptions.RequestException as e:
                     print(f"リトライ中 ({attempt+1}/6): {e}")
                     time.sleep(5)
+            else:
+                raise RuntimeError("記事一覧の取得に失敗しました")
             if i >= count:
                 break
 
@@ -139,7 +137,7 @@ def format_df(df):  # データフレームの整理
 
 def main():
     # シートに接続
-    config = utils.load_config()
+    config = utils.load_config(tags=["rookie", "sp", "derivative"])
     tag_config: dict[str, str] = config["tag"]
     catalog_sheet_config = config["spreadsheets"]["note_list"]
     catalog_spreadsheetname = catalog_sheet_config["name"]

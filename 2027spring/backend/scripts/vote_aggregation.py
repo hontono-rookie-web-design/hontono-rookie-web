@@ -4,7 +4,6 @@
 import argparse
 import os
 
-from dotenv import load_dotenv
 from googleapiclient import discovery
 from lib import sheet_client, utils
 from lib.vote_aggregation import aggregate_votes
@@ -12,7 +11,6 @@ from oauth2client import client, file, tools
 
 # Phase: prelim, final, sp
 
-load_dotenv()
 PHASE_CONFIG = {
     "prelim": {
         "forms_env": "PRELIM_FORMS_FOLDER_ID",
@@ -75,7 +73,7 @@ def initialize_oauth_credentials():
         "https://www.googleapis.com/auth/drive",
     ]
 
-    store = file.Storage("token.json")
+    store = file.Storage(f"token.{os.environ['APP_ENV']}.json")
 
     creds = store.get()
 
@@ -105,29 +103,27 @@ def get_forms_in_folder(creds, folder_id):
         credentials=creds,
     )
 
-    result = (
-        drive_service.files()
-        .list(
-            q=(
-                f"'{folder_id}' in parents "
-                "and mimeType='application/vnd.google-apps.form'"
-            ),
-            fields="files(id,name)",
-        )
-        .execute()
+    return collect_pages(
+        drive_service.files(), "files",
+        q=f"'{folder_id}' in parents and mimeType='application/vnd.google-apps.form' and trashed=false",
+        fields="nextPageToken,files(id,name)",
     )
 
-    return result.get("files", [])
+
+def collect_pages(resource, key, **params):
+    """次ページの回答も同じ順序で集計対象に含める。"""
+    items = []
+    token = None
+    while True:
+        page = resource.list(pageToken=token, **params).execute()
+        items.extend(page.get(key, []))
+        token = page.get("nextPageToken")
+        if not token:
+            return items
 
 
-def fetch_form_responses(
-    form_service,
-    form_id,
-):
-
-    response = form_service.forms().responses().list(formId=form_id).execute()
-
-    return response.get("responses", [])
+def fetch_form_responses(form_service, form_id):
+    return collect_pages(form_service.forms().responses(), "responses", formId=form_id)
 
 
 # Create question_id -> song_name map.
@@ -333,6 +329,7 @@ def update_public_score(
         str(video.get("video_id", "")).strip(): video for video in video_data
     }
 
+    show_counts = phase != "sp" or utils.publish_sp_counts(config)
     public_data = []
 
     for row in ranking:
@@ -357,7 +354,7 @@ def update_public_score(
             {
                 "Disc番号": video.get(group_id_column, ""),
                 "グループ曲数": row.get("グループ曲数", ""),
-                "投票数": row.get("投票数", ""),
+                "投票数": row.get("投票数", "") if show_counts else "",
                 "順位": rank,
                 "スコア": score,
                 "平均スコア": average_score,
@@ -402,7 +399,7 @@ def main():
     phase = args.phase
     phase_config = PHASE_CONFIG[phase]
 
-    config = utils.load_config()
+    config = utils.load_config(oauth=True, required_ids=[phase_config["forms_env"]])
 
     print(f"Aggregation phase: {phase}")
 

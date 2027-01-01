@@ -20,7 +20,7 @@ def connect_sheet(credentials_path: str, spreadsheet_name: str, worksheet_name: 
 
     try:
         worksheet = spreadsheet.worksheet(worksheet_name)
-    except:
+    except gspread.exceptions.WorksheetNotFound:
         worksheet = spreadsheet.add_worksheet(title=worksheet_name, rows=1000, cols=10)
 
     return worksheet

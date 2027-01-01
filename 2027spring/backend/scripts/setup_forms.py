@@ -4,13 +4,10 @@ import os
 import sys
 
 import pandas as pd
-from dotenv import load_dotenv
 from googleapiclient import discovery
 from httplib2 import Http
 from lib import sheet_client, utils
 from oauth2client import client, file, tools
-
-load_dotenv()
 
 
 def create_folder(creds, parent_folder_id):
@@ -164,7 +161,7 @@ def initialize_oauth_credentials():
         "https://www.googleapis.com/auth/drive",
     ]
 
-    store = file.Storage("token.json")
+    store = file.Storage(f"token.{os.environ['APP_ENV']}.json")
     creds = None
     if not creds or creds.invalid:
         flow = client.flow_from_clientsecrets(oauth_credentials_path, SCOPES)
@@ -201,17 +198,20 @@ def load_spreadsheet(config):
 def create_vote_forms(creds, config, df, phase):
 
     template_form_id = os.getenv("TEMPLATE_FORM_ID")
-    # Formsフォルダに新しいフォルダを作成
-    parent_folder_id = os.getenv("FORMS_FOLDER_ID")
-    new_folder_id = create_folder(creds, parent_folder_id)
-
     # 該当フェーズのgroup_idが割り当て済、かつ除外も削除もされていない行を抽出する
     df = df[
         df[f"{phase}_group_id"].astype(bool)
         & ~df["excluded"].apply(sheet_client.is_true)
         & ~df["deleted"].apply(sheet_client.is_true)
     ].copy()
-    
+
+    if df.empty:
+        return
+
+    # Formsフォルダに新しいフォルダを作成
+    parent_folder_id = os.getenv("FORMS_FOLDER_ID")
+    new_folder_id = create_folder(creds, parent_folder_id)
+
     for group_id, group_df in df.groupby(f"{phase}_group_id", dropna=True, sort=True):
         print(f"[INFO]\t処理中 group_id={group_id}, 件数={len(group_df)}")
 
@@ -235,6 +235,7 @@ def main():
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument(
         "--phase",
+        choices=("prelim", "final", "sp"),
         type=str,
         required=True,
         help="対象フェーズ（例: prelim, final, sp）",
@@ -246,14 +247,14 @@ def main():
     # 残りの引数だけを sys.argv に戻しておく
     sys.argv = [sys.argv[0]] + remaining
 
-    # OAuth認証情報の初期化
+    # 認証の前に設定を確認する
+    config = utils.load_config(oauth=True, required_ids=["TEMPLATE_FORM_ID", "FORMS_FOLDER_ID"])
     oauth_creds = initialize_oauth_credentials()
-
-    # configの読み込み
-    config = utils.load_config()
 
     # スプレッドシートからデータを読み込む
     df = load_spreadsheet(config)
+    if df is None:
+        return
 
     # 投票フォームの作成
     create_vote_forms(oauth_creds, config, df, phase)

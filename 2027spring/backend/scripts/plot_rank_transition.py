@@ -11,7 +11,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import matplotlib_fontja
 from matplotlib.ticker import MaxNLocator
-from dotenv import load_dotenv
+from lib import utils
 from google.oauth2.service_account import Credentials
 from googleapiclient import discovery
 
@@ -326,9 +326,9 @@ def main():
     )
     args = parser.parse_args()
 
-    load_dotenv()
     if args.phase is None:
         raise ValueError("--phase を指定してください（prelim/final/sp）")
+    utils.load_config(required_ids=[PHASE_FOLDER_ENV_VARS[args.phase]])
     credentials_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
     if not credentials_path:
         raise RuntimeError("GOOGLE_APPLICATION_CREDENTIALS が設定されていません")

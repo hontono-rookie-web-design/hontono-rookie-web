@@ -1,7 +1,5 @@
-from dotenv import load_dotenv
 from lib import sheet_client, utils, vote_grouping
 
-load_dotenv()
 
 GROUP_ID_COLUMN = "final_group_id"
 PRELIM_GROUP_ID_COLUMN = "prelim_group_id"

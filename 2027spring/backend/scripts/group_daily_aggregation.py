@@ -5,12 +5,10 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import pandas as pd
-from dotenv import load_dotenv
 from google.oauth2.service_account import Credentials
 from googleapiclient import discovery
 from lib import sheet_client, utils
 
-load_dotenv()
 
 # 共有用URL（例: https://docs.google.com/forms/d/e/<公開ID>/viewform）から公開IDを取り出す
 PUBLIC_FORM_ID_PATTERN = re.compile(r"/d/e/([a-zA-Z0-9_-]+)")
@@ -24,7 +22,15 @@ FORMS_API_SCOPES = [
 
 FORMS_DISCOVERY_DOC = "https://forms.googleapis.com/$discovery/rest?version=v1"
 
-STAGE_CHOICES = ["prelim", "final", "sp"]
+DEFAULT_STAGES = ["prelim", "final"]
+STAGE_CHOICES = [*DEFAULT_STAGES, "sp"]
+
+
+def check_stage(stage, config):
+    if stage not in STAGE_CHOICES:
+        raise ValueError("対象ステージが不正です")
+    if stage == "sp" and not utils.publish_sp_counts(config):
+        raise ValueError("SPの回答数は公開できません")
 
 
 def connect_sheet(spreadsheet_name, sheet_name):
@@ -68,12 +74,16 @@ def select_stage_group_form_urls(
     """
     stage_df = form_list_df[form_list_df["stage"].astype(str).str.strip().eq(stage_label)].copy()
 
+    stage_df = stage_df.fillna("")
     stage_df["group_id"] = stage_df["group_id"].astype(str).str.strip()
     stage_df["form_url"] = stage_df["form_url"].astype(str).str.strip()
 
     # group_idまたはform_urlが空の行を除外する
     stage_df = stage_df[stage_df["group_id"].astype(bool) & stage_df["form_url"].astype(bool)]
 
+    validate_group_ids(stage_df["group_id"])
+    if stage_df["form_url"].map(extract_public_form_id).duplicated().any():
+        raise ValueError("フォームが重複しています")
     return dict(zip(stage_df["group_id"], stage_df["form_url"]))
 
 
@@ -93,19 +103,21 @@ def resolve_form_id(
         f"and name='{escaped_title}'"
     )
 
-    response = drive_service.files().list(q=query, fields="files(id, name)").execute()
-    files = response.get("files", [])
+    files = []
+    token = None
+    while True:
+        response = drive_service.files().list(
+            q=query, fields="nextPageToken,files(id,name)", pageToken=token
+        ).execute()
+        files.extend(response.get("files", []))
+        token = response.get("nextPageToken")
+        if not token:
+            break
 
     if not files:
         raise ValueError(f"タイトル'{title}'に一致するフォームが見つかりませんでした")
 
-    if len(files) == 1:
-        return files[0]["id"]
-
-    print(
-        f"[WARNING]\tタイトル'{title}'に一致するフォームが{len(files)}件見つかりました。"
-        "URLで絞り込みます。"
-    )
+    # 単一候補でも別環境の同名フォームを集計しないよう公開IDを照合する。
     for file in files:
         form_id = file["id"]
         form = forms_service.forms().get(formId=form_id).execute()
@@ -163,11 +175,20 @@ def collect_group_response_counts(
             count = count_form_responses(forms_service, form_id)
             group_response_counts[group_id] = count
             print(f"  -> 回答数={count}")
-        except Exception as e:
-            print(f"[WARNING]\t処理に失敗しました (group_id: {group_id}): {e}")
+        except Exception:
+            print(f"[WARNING]\t処理に失敗しました (group_id: {group_id})")
             group_response_counts[group_id] = "ERROR"
 
     return group_response_counts
+
+
+def validate_group_ids(ids):
+    seen = set()
+    for value in ids:
+        if (not re.fullmatch(r"[1-9][0-9]*", value) or int(value) > 2**53 - 1
+                or value in seen):
+            raise ValueError("グループIDが不正または重複しています")
+        seen.add(value)
 
 
 def add_response_count_column(
@@ -185,24 +206,25 @@ def add_response_count_column(
     else:
         header, data_rows = ["グループID"], []
 
-    column_count = len(header)
-    rows_by_group_id: dict[str, list[str]] = {}
-    group_id_order: list[str] = []
+    if not header or header[0] != "グループID" or column_header in header:
+        raise ValueError("回答数シートの見出しが不正または重複しています")
+    if datetime.fromisoformat(column_header).strftime("%z") != "+0900":
+        raise ValueError("取得日時は日本時間で指定してください")
+    validate_group_ids(group_response_counts)
+    for count in group_response_counts.values():
+        if count != "" and (type(count) is not int or not 0 <= count < 2**53):
+            raise ValueError("回答数が不正です")
 
+    # 末尾の空セルが省略されても履歴の列をずらさない。
+    rows_by_group_id = {}
+    validate_group_ids(row[0] if row else "" for row in data_rows)
     for row in data_rows:
-        group_id = row[0]
-        rows_by_group_id[group_id] = row
-        group_id_order.append(group_id)
-
+        if len(row) > len(header):
+            raise ValueError("回答数の列が見出しより多くなっています")
+        rows_by_group_id[row[0]] = row + [""] * (len(header) - len(row))
     for group_id in group_response_counts:
-        if group_id not in rows_by_group_id:
-            rows_by_group_id[group_id] = [group_id] + [""] * (column_count - 1)
-            group_id_order.append(group_id)
-
-    def sort_key(group_id: str):
-        return (0, int(group_id)) if group_id.isdigit() else (1, group_id)
-
-    group_id_order = sorted(group_id_order, key=sort_key)
+        rows_by_group_id.setdefault(group_id, [group_id] + [""] * (len(header) - 1))
+    group_id_order = sorted(rows_by_group_id, key=int)
 
     new_rows = [header + [column_header]]
     for group_id in group_id_order:
@@ -222,14 +244,14 @@ def parse_args() -> argparse.Namespace:
         required=False,
         default=None,
         choices=STAGE_CHOICES,
-        help="対象ステージ（予選: prelim, 決勝: final, SP: sp。省略時は全ステージを順に処理）",
+        help="対象ステージ（予選: prelim, 決勝: final、公開承認後のSP: sp。省略時は予選・決勝を順に処理）",
     )
     parser.add_argument(
         "--output-spreadsheet-name",
         type=str,
         default=None,
         help=(
-            "書き込み先スプレッドシート名を一時的に上書きする"
+            "設定済みの書き込み先と一致する場合のみ許可"
             "（省略時はsettings.ymlのvote_response_counts.nameを使用）"
         ),
     )
@@ -244,6 +266,7 @@ def process_stage(
     output_spreadsheet_name_override: str | None,
 ) -> None:
     """1ステージ分の「フォームURL一覧の読み込み→回答数取得→シート書き込み」を行う。"""
+    check_stage(stage, config)
     stage_labels = config["vote_response_aggregation"]["stage_labels"]
     stage_label = stage_labels[stage]
     title_prefix = config["vote_form"][stage]["title"]
@@ -266,15 +289,10 @@ def process_stage(
     group_response_counts = collect_group_response_counts(
         drive_service, forms_service, title_prefix, group_form_urls
     )
-    print(group_response_counts)
 
     success_count = sum(1 for count in group_response_counts.values() if count != "ERROR")
     if success_count == 0:
-        print(
-            f"'{stage_label}'のフォームが1件も取得できなかったため、"
-            "スプレッドシートへの書き込みはスキップします。"
-        )
-        return
+        raise RuntimeError("フォームが1件も取得できないため書き込みを中止しました")
 
     # スプレッドシートにはERRORをそのまま書かず、空欄にする
     sheet_ready_counts = {
@@ -292,13 +310,19 @@ def process_stage(
 
     sheet_client.update_sheet_rows(output_sheet, new_rows)
     print(f"'{output_spreadsheet_name}'の'{stage_label}'シートに'{timestamp_column}'列を追加しました。")
+    if success_count < len(group_response_counts):
+        raise RuntimeError("一部の回答数を取得できず空欄で記録しました。再実行前に履歴を確認してください")
 
 
 def main():
     args = parse_args()
     config = utils.load_config()
 
-    stages = [args.stage] if args.stage else STAGE_CHOICES
+    if args.output_spreadsheet_name not in (None, config["spreadsheets"]["vote_response_counts"]["name"]):
+        raise ValueError("設定外の出力先は使用できません")
+    stages = [args.stage] if args.stage else DEFAULT_STAGES
+    for stage in stages:
+        check_stage(stage, config)
 
     credentials_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
     drive_service, forms_service = build_google_api_services(credentials_path)

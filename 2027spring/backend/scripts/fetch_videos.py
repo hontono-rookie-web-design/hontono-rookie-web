@@ -3,10 +3,8 @@ import datetime
 import os
 import warnings
 
-from dotenv import load_dotenv
 from lib import niconico, sheet_client, utils
 
-load_dotenv()
 
 # video_listシートの全列名（他の処理が書き込むgroup_id・順位関連の列を含む）
 HEADERS = [
@@ -66,7 +64,7 @@ def classify_videos(
         exclusion_list_sheet (worksheet): 除外リストのワークシート
         status_during (str): 投稿期間内（通常時）に付与するstatus
         status_before (str, optional): 投稿期間より前の動画に付与するstatus
-            （Noneの場合は投稿時刻による振り分けを行わない）
+            （開始時刻のみ指定した場合は開始前の投稿を対象外とする）
         start_period (datetime.datetime, optional): 投稿期間開始時刻
 
     Returns:
@@ -81,6 +79,10 @@ def classify_videos(
     results = []
 
     for v in videos:
+        # SP開始前の作品は取得結果から外し、同じ動画IDのルーキー・EX行を上書きしない。
+        if start_period is not None and status_before is None:
+            if datetime.datetime.fromisoformat(v["startTime"]) < start_period:
+                continue
         excluded = False
         status = None
 
@@ -187,24 +189,6 @@ def main():
     )
     args = parser.parse_args()
 
-    config = utils.load_config()
-    tag_config: dict[str, str] = config["tag"]
-    status_config: dict[str, str] = config["status"]
-
-    video_list_sheet_config = config["spreadsheets"]["video_list"]
-    exclusion_sheet_config = config["spreadsheets"]["excluded_list"]
-
-    exclusion_spreadsheetname = exclusion_sheet_config["name"]
-    print(f"接続先スプレッドシート（除外リスト）: {exclusion_spreadsheetname}")
-
-    exclusion_list_sheet = connect_sheet(
-        exclusion_spreadsheetname, exclusion_sheet_config["sheet"]
-    )
-
-    start_period_rookie = datetime.datetime.fromisoformat(
-        config["period"]["start_period"]
-    )
-
     # このスクリプトが対象とする部門（rookie, sp）
     target_divs = ["rookie", "sp"]
 
@@ -219,6 +203,24 @@ def main():
     else:
         target_keys = target_divs
 
+    config = utils.load_config(
+        tags=target_keys,
+        require_start="rookie" in target_keys,
+        require_sp_start="sp" in target_keys,
+    )
+    tag_config: dict[str, str] = config["tag"]
+    status_config: dict[str, str] = config["status"]
+
+    video_list_sheet_config = config["spreadsheets"]["video_list"]
+    exclusion_sheet_config = config["spreadsheets"]["excluded_list"]
+
+    exclusion_spreadsheetname = exclusion_sheet_config["name"]
+    print(f"接続先スプレッドシート（除外リスト）: {exclusion_spreadsheetname}")
+
+    exclusion_list_sheet = connect_sheet(
+        exclusion_spreadsheetname, exclusion_sheet_config["sheet"]
+    )
+
     video_list_spreadsheetname = video_list_sheet_config["name"]
     print(f"接続先スプレッドシート: {video_list_spreadsheetname}")
 
@@ -232,11 +234,11 @@ def main():
         if div == "rookie":
             status_during = status_config["rookie"]
             status_before = status_config["ex"]
-            start_period = start_period_rookie
+            start_period = utils.submission_start(config, "start_period")
         else:
             status_during = status_config["sp"]
             status_before = None
-            start_period = None
+            start_period = utils.submission_start(config, "sp_start_period")
 
         update_video_list_by_tag(
             tag,

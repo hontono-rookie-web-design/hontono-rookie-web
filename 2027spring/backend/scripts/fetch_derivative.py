@@ -2,10 +2,8 @@ import os
 
 import requests
 from bs4 import BeautifulSoup
-from dotenv import load_dotenv
 from lib import niconico, sheet_client, utils, youtube
 
-load_dotenv()
 
 # derivative_listシートの全列名（checkは承認作業用の列。新規行のみ0で初期化し、
 # 既存行の値はイベント期間中スタッフが手動で1に切り替えるため上書きしない）
@@ -81,8 +79,8 @@ def fetch_by_service(service, url):
             return fetch_others(url)
         else:
             return None
-    except Exception as e:
-        print(f"error: {url} -> {e}")
+    except Exception:
+        print("メタデータを取得できないためフォームの値を使用します")
     return None
 
 
@@ -166,7 +164,7 @@ def main():
     total = len(rows)
     new_rows = []
     for i, item in enumerate(rows, 1):
-        print(f"[{i}/{total}] {item.get(TABLE_KEYS['url'])}")
+        print(f"[{i}/{total}]")
         new_rows.append(build_row(item))
 
     # 書き込み（derivative_urlをキーに更新・追加。checkなど承認作業で使う列は新規行以外上書きしない）
