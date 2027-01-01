@@ -1,0 +1,89 @@
+# 未有効化。保護環境・開発専用の権限・設定を確認するまで移動しない。
+name: 2027spring Backend Development
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: 開発用シートを更新する処理
+        required: true
+        type: choice
+        options:
+          - select
+          - videos-rookie-ex
+          - videos-sp
+          - videos-all
+          - derivative
+          - note
+          - group-prelim
+          - group-final
+          - group-sp
+          - counts-prelim
+          - counts-final
+          - counts-all
+      confirm:
+        description: 開発環境への書き込みを承認する
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# 動画取得とグループ分けは同じシートを書き換えるため直列化する。
+concurrency:
+  group: 2027spring-development-sheet-writes
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: 2027spring Development Sheet Update
+    if: github.ref == 'refs/heads/main' && inputs.confirm && inputs.operation != 'select'
+    environment: 2027spring-development
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: 2027spring/backend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: 依存関係を固定版でインストール
+        run: python -m pip install --no-cache-dir -r requirements.txt
+      - name: 開発用シートを更新
+        env:
+          APP_ENV: development
+          OPERATION: ${{ inputs.operation }}
+          SERVICE_JSON: ${{ secrets.SPRING_DEV_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          case "$OPERATION" in
+            videos-rookie-ex) args=(scripts.fetch_videos --keys rookie) ;;
+            videos-sp) args=(scripts.fetch_videos --keys sp) ;;
+            videos-all) args=(scripts.fetch_videos) ;;
+            derivative) args=(scripts.fetch_derivative) ;;
+            note) args=(scripts.fetch_note) ;;
+            group-prelim) args=(scripts.vote_grouping_preliminary) ;;
+            group-final) args=(scripts.vote_grouping_final) ;;
+            group-sp) args=(scripts.vote_grouping_sp) ;;
+            counts-prelim) args=(scripts.group_daily_aggregation --stage prelim) ;;
+            counts-final) args=(scripts.group_daily_aggregation --stage final) ;;
+            counts-all) args=(scripts.group_daily_aggregation) ;;
+            *) echo "::error::処理を選択してください"; exit 1 ;;
+          esac
+          : "${SERVICE_JSON:?開発用の認証情報が未設定です}"
+          umask 077
+          key="$(mktemp "$RUNNER_TEMP/spring-dev.XXXXXXXX")"
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s' "$SERVICE_JSON" > "$key"
+          unset SERVICE_JSON
+          export GOOGLE_APPLICATION_CREDENTIALS="$key"
+          # 外部APIのエラー本文やシートの内容をログに残さない。
+          if ! python -m "${args[@]}" >/dev/null 2>&1; then
+            echo "::error::$OPERATION に失敗しました。設定・権限・部分更新の有無を確認してください。"
+            exit 1
+          fi
