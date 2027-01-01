@@ -143,9 +143,7 @@ def test_public_limits(phase, shown, scores):
     config = utils.read_config(utils.AppEnv.PRODUCTION)
     ranking = [{"動画ID": str(i), "順位": i, "投票数": 8, "得点": 9, "平均得点": 1.125} for i in range(1, 5)]
     videos = [{"video_id": str(i), f"{phase}_group_id": 1} for i in range(1, 5)]
-    with patch.object(votes, "sheet_client") as client:
-        votes.update_public_score(ranking, videos, config, phase)
-    rows = client.update_sheet.call_args.args[1]
+    rows = votes.public_score_rows(ranking, videos, config, phase)
     assert len(rows) == shown
     assert sum(row["スコア"] != "-" for row in rows) == scores
     assert all(row["投票数"] == ("" if phase == "sp" else 8) for row in rows)
@@ -270,14 +268,11 @@ def test_sp_publication(confirmed, enabled):
     confirmed["vote_response_aggregation"]["publish_sp"] = enabled
     ranking = [{"動画ID": "s", "得点": 6, "平均得点": 3, "投票数": 2, "順位": 1}]
     videos = [{"video_id": "s", "sp_group_id": 1}]
-    with patch.object(votes, "sheet_client") as client:
-        votes.update_score(ranking, videos, confirmed, "sp")
-        internal = client.update_sheet.call_args.args[1][0]
-        assert internal["sp_vote_count"] == 2 and internal["sp_score"] == 6
-        votes.update_public_score(ranking, videos, confirmed, "sp")
-        public = client.update_sheet.call_args.args[1][0]
-        assert public["順位"] == 1 and public["スコア"] == 6
-        assert public["投票数"] == (2 if enabled else "")
+    internal = votes.score_rows(ranking, videos, "sp")[0]
+    assert internal["sp_vote_count"] == 2 and internal["sp_score"] == 6
+    public = votes.public_score_rows(ranking, videos, confirmed, "sp")[0]
+    assert public["順位"] == 1 and public["スコア"] == 6
+    assert public["投票数"] == (2 if enabled else "")
 
     with patch.object(counts, "connect_sheet") as connect, patch.object(counts, "sheet_client") as client, \
             patch.object(counts, "collect_group_response_counts", return_value={"1": 2}):
@@ -428,14 +423,11 @@ def test_sp_group_forms_and_results(monkeypatch):
     ]
     ranking = votes.aggregate_votes(votes.convert_form_responses(responses, questions))
     assert [(r["順位"], r["得点"]) for r in ranking] == [(1, 7), (1, 7), (3, 4), (4, 2)]
-    with patch.object(votes, "sheet_client") as client:
-        votes.update_rank(None, grouped, ranking, "sp")
-        assert [r["sp_rank"] for r in grouped if r["sp_group_id"] == 1] == [1, 1, 3, 4]
-        assert all(r["prelim_rank"] == 1 and r["final_rank"] == 2 for r in grouped)
-        votes.update_score(ranking, grouped, config, "sp")
-        assert [r["sp_score"] for r in client.update_sheet.call_args.args[1]] == [7, 7, 4, 2]
-        votes.update_public_score(ranking, grouped, config, "sp")
-        public = client.update_sheet.call_args.args[1]
-        assert [(r["順位"], r["スコア"], r["投票数"]) for r in public] == [
-            (1, 7, ""), (1, 7, ""), (3, 4, "")
-        ]
+    ranks = votes.rank_rows(grouped, ranking, "sp")
+    assert [r["sp_rank"] for v, r in zip(grouped, ranks) if v["sp_group_id"] == 1] == [1, 1, 3, 4]
+    assert all(r["prelim_rank"] == 1 and r["final_rank"] == 2 for r in grouped)
+    assert [r["sp_score"] for r in votes.score_rows(ranking, grouped, "sp")] == [7, 7, 4, 2]
+    public = votes.public_score_rows(ranking, grouped, config, "sp")
+    assert [(r["順位"], r["スコア"], r["投票数"]) for r in public] == [
+        (1, 7, ""), (1, 7, ""), (3, 4, "")
+    ]

@@ -3,6 +3,7 @@ import os
 import gspread
 from google.oauth2.service_account import Credentials
 
+# 外部入力は数式として評価させない。数値・真偽値は元の型、日時は文字列で書き込む。
 SCOPES = [
     "https://www.googleapis.com/auth/spreadsheets",
     "https://www.googleapis.com/auth/drive",
@@ -77,13 +78,13 @@ def update_sheet_columns(
         worksheet.update(
             values=values,
             range_name=f"{column_letter}2:{column_letter}{last_row}",
-            value_input_option="USER_ENTERED",
+            value_input_option="RAW",
         )
 
 
 def update_sheet(worksheet, data: list[dict]):
     """
-    スプレッドシートをlist[dict]で完全更新
+    先頭から指定範囲のみ更新する。余った行は削除しない。
     """
     if not data:
         return
@@ -95,7 +96,22 @@ def update_sheet(worksheet, data: list[dict]):
     for item in data:
         rows.append([item.get(h, "") for h in headers])
 
-    worksheet.update(values=rows, range_name="A1", value_input_option="USER_ENTERED")
+    worksheet.update(values=rows, range_name="A1", value_input_option="RAW")
+
+
+def replacement_rows(worksheet, headers: list[str], data: list[dict]) -> list[list]:
+    """確定した全件出力用。旧データの余剰行も同じ書き込みの空文字で消す。"""
+    expected = set(headers)
+    if not headers or len(expected) != len(headers) or any(row.keys() != expected for row in data):
+        raise ValueError("出力列が一致しません")
+    previous = worksheet.get_all_values()
+    if previous and previous[0][:len(headers)] != headers:
+        raise ValueError("既存シートの見出しが一致しません")
+    rows = [headers] + [
+        ["" if row[h] is None else row[h] for h in headers] for row in data
+    ]
+    rows.extend([""] * len(headers) for _ in range(len(previous) - len(rows)))
+    return rows
 
 
 def upsert_sheet(
@@ -148,7 +164,7 @@ def upsert_sheet(
     for row in index.values():
         rows.append([row.get(h, "") for h in headers])
 
-    worksheet.update(values=rows, range_name="A1", value_input_option="USER_ENTERED")
+    worksheet.update(values=rows, range_name="A1", value_input_option="RAW")
 
 
 def clear_sheet(worksheet):
@@ -173,7 +189,7 @@ def append_sheet(worksheet, data: dict | list[dict]):
     for item in data:
         rows.append([item.get(h, "") for h in headers])
 
-    worksheet.append_rows(rows)
+    worksheet.append_rows(rows, value_input_option="RAW")
 
 
 def delete_rows_by_key(worksheet, keys: str | list[str]):
@@ -196,7 +212,7 @@ def delete_rows_by_key(worksheet, keys: str | list[str]):
             new_rows.append(row)
 
     worksheet.clear()
-    worksheet.update(new_rows)
+    worksheet.update(values=new_rows, range_name="A1", value_input_option="RAW")
 
 
 def fetch_sheet_data(worksheet) -> list[dict]:
@@ -220,7 +236,7 @@ def update_sheet_rows(worksheet, rows: list[list]):
     if not rows:
         return
 
-    worksheet.update(values=rows, range_name="A1", value_input_option="USER_ENTERED")
+    worksheet.update(values=rows, range_name="A1", value_input_option="RAW")
 
 
 def build_video_index(

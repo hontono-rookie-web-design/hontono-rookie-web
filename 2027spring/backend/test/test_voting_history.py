@@ -24,9 +24,7 @@ def test_public_ties_and_private_fields(stage, monkeypatch):
         {"video_id": row["動画ID"], f"{stage}_group_id": 2, "email": "private"}
         for row in ranking
     ]
-    with patch.object(votes, "sheet_client") as client:
-        votes.update_public_score(ranking, videos, config, stage)
-    rows = client.update_sheet.call_args.args[1]
+    rows = votes.public_score_rows(ranking, videos, config, stage)
     expected = ["1", "4", "0", "3"]
     if stage == "final":
         expected.append("2")
@@ -44,9 +42,7 @@ def test_bad_public_rank_never_unlocks_scores(rank, monkeypatch):
     monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", "fixture")
     config = utils.read_config(utils.AppEnv.DEVELOPMENT)
     row = {"動画ID": "sm1", "順位": rank, "得点": 99, "平均得点": 99}
-    with patch.object(votes, "sheet_client") as client:
-        votes.update_public_score([row], [{"video_id": "sm1", "final_group_id": 2}], config, "final")
-        client.connect_sheet.assert_not_called()
+    assert votes.public_score_rows([row], [{"video_id": "sm1", "final_group_id": 2}], config, "final") == []
 
 
 def test_history_preserves_partial_rows():

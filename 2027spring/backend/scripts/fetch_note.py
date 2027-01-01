@@ -4,7 +4,6 @@ import time
 
 import pandas as pd
 import requests
-from gspread_dataframe import set_with_dataframe
 from lib import sheet_client, utils
 
 
@@ -119,8 +118,11 @@ def get_data(hashtag, count):
 
 def update_sheet(spreadsheetname, sheetname, data):
     sheet = connect_sheet(spreadsheetname, sheetname)
-    sheet.clear()
-    set_with_dataframe(sheet, data, row=1, col=1)
+    records = data.fillna("").to_dict("records")
+    rows = sheet_client.replacement_rows(sheet, list(data.columns), records)
+    if len(rows) > sheet.row_count:
+        sheet.add_rows(len(rows) - sheet.row_count)
+    sheet_client.update_sheet_rows(sheet, rows)
 
 
 def format_df(df):  # データフレームの整理

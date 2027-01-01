@@ -5,7 +5,7 @@ import argparse
 import os
 
 from googleapiclient import discovery
-from lib import sheet_client, utils
+from lib import sheet_client, utils, vote_grouping
 from lib.vote_aggregation import aggregate_votes
 from oauth2client import client, file, tools
 
@@ -106,7 +106,7 @@ def get_forms_in_folder(creds, folder_id):
     return collect_pages(
         drive_service.files(), "files",
         q=f"'{folder_id}' in parents and mimeType='application/vnd.google-apps.form' and trashed=false",
-        fields="nextPageToken,files(id,name)",
+        fields="nextPageToken,incompleteSearch,files(id,name)",
     )
 
 
@@ -114,12 +114,19 @@ def collect_pages(resource, key, **params):
     """次ページの回答も同じ順序で集計対象に含める。"""
     items = []
     token = None
+    seen = set()
     while True:
         page = resource.list(pageToken=token, **params).execute()
-        items.extend(page.get(key, []))
-        token = page.get("nextPageToken")
-        if not token:
+        # 欠落した配列を「回答ゼロ」とみなして既存結果を消さない。
+        if "error" in page or page.get("incompleteSearch") or not isinstance(page.get(key), list):
+            raise ValueError(f"{key} の取得結果が不完全です")
+        items.extend(page[key])
+        if "nextPageToken" not in page:
             return items
+        token = page["nextPageToken"]
+        if not isinstance(token, str) or not token.strip() or token in seen:
+            raise ValueError("ページトークンが不正です")
+        seen.add(token)
 
 
 def fetch_form_responses(form_service, form_id):
@@ -151,6 +158,8 @@ def get_question_map(
 
             title = question["rowQuestion"]["title"]
 
+            if not question_id or question_id in question_map:
+                raise ValueError("設問 ID が不正です")
             question_map[question_id] = title
 
     return question_map
@@ -165,85 +174,35 @@ def convert_form_responses(
     question_map,
 ):
 
+    valid_choices = {f"{i}位" for i in range(1, len(question_map) + 1)}
     converted = []
 
     for response in responses:
 
+        # setup_forms の投票グリッドは全曲必須。欠けた回答で再集計しない。
+        answers = response.get("answers")
+        if not isinstance(answers, dict) or not question_map.keys() <= answers.keys():
+            raise ValueError("必須の投票回答が不足しています")
         vote = {}
-
-        answers = response.get("answers", {})
-
-        for question_id, answer in answers.items():
-
-            if question_id not in question_map:
-                continue
-
-            song_name = question_map[question_id]
-
-            value = answer.get("textAnswers", {}).get("answers", [{}])[0].get("value")
-
-            if value:
-
-                vote[song_name] = value
+        for question_id, song_name in question_map.items():
+            choices = answers[question_id]["textAnswers"]["answers"]
+            if len(choices) != 1 or choices[0]["value"] not in valid_choices:
+                raise ValueError("投票の選択肢が不正です")
+            vote[song_name] = choices[0]["value"]
 
         converted.append(vote)
 
     return converted
 
 
-# Update ranking for preliminary by video_id.
-# video_id 別に予選の順位を更新する。
+def rank_rows(video_data, ranking, phase):
+    """動画一覧の行順に対象部門の順位を並べ、今回順位のない行を空欄にする。"""
+    column = PHASE_CONFIG[phase]["rank"]
+    ranks = {row["動画ID"]: row["順位"] for row in ranking}
+    return [{column: ranks.get(video["video_id"], "")} for video in video_data]
 
 
-# Update ranking by video_id.
-# video_id別に順位を更新する。
-
-
-def update_rank(
-    worksheet,
-    video_data,
-    ranking,
-    phase,
-):
-
-    phase_config = PHASE_CONFIG[phase]
-    rank_column = phase_config["rank"]
-
-    rank_map = {}
-
-    for row in ranking:
-        video_id = row["動画ID"]
-        rank_map[video_id] = row["順位"]
-
-    updated_count = 0
-
-    for video in video_data:
-
-        video_id = video.get("video_id", "")
-
-        if video_id in rank_map:
-
-            video[rank_column] = rank_map[video_id]
-
-            updated_count += 1
-
-    print(f"Updated {updated_count} videos.")
-
-    sheet_client.update_sheet(
-        worksheet,
-        video_data,
-    )
-
-    print(f"Successfully updated {rank_column}.")
-
-
-def update_score(
-    ranking,
-    video_data,
-    config,
-    phase,
-):
-
+def score_rows(ranking, video_data, phase):
     phase_config = PHASE_CONFIG[phase]
 
     group_id_column = phase_config["group_id"]
@@ -289,37 +248,18 @@ def update_score(
         )
     )
 
-    if not score_data:
-        print(f"No {phase} scores found. Skipping score_list update.")
-        return
-
-    score_list_config = config["spreadsheets"]["score_list"]
-
-    score_sheet = sheet_client.connect_sheet(
-        os.getenv("GOOGLE_APPLICATION_CREDENTIALS"),
-        score_list_config["name"],
-        score_list_config[phase_config["score_sheet"]],
-    )
-
-    sheet_client.update_sheet(
-        score_sheet,
-        score_data,
-    )
-
-    print(f"Successfully updated {score_column}.")
+    return score_data
 
 
-def update_public_score(
-    ranking,
-    video_data,
-    config,
-    phase,
-):
+PUBLIC_HEADERS = [
+    "Disc番号", "グループ曲数", "投票数", "順位", "スコア", "平均スコア",
+    "動画ID", "タイトル", "投稿者名",
+]
 
+
+def public_score_rows(ranking, video_data, config, phase):
     phase_config = PHASE_CONFIG[phase]
     group_id_column = phase_config["group_id"]
-
-    phase_config = PHASE_CONFIG[phase]
     aggregation_config = phase_config["aggregation_config"]
 
     public_rank_limit = config[aggregation_config]["public_rank_limit"]
@@ -365,10 +305,6 @@ def update_public_score(
             }
         )
 
-    if not public_data:
-        print("No public scores found. Skipping public score update.")
-        return
-
     public_data.sort(
         key=lambda item: (
             int(str(item["Disc番号"]).strip()),
@@ -376,21 +312,85 @@ def update_public_score(
         )
     )
 
-    public_score_config_name = phase_config["public_score_config"]
-    public_score_config = config["spreadsheets"][public_score_config_name]
+    return public_data
 
-    public_score_sheet = sheet_client.connect_sheet(
-        os.getenv("GOOGLE_APPLICATION_CREDENTIALS"),
-        public_score_config["name"],
-        public_score_config["sheet"],
+
+def collect_stage_rankings(service, forms, videos, config, phase):
+    """全組のフォーム・出題対象・回答を検証できた場合だけ置換可能とする。"""
+    stage = PHASE_CONFIG[phase]
+    count = config[stage["aggregation_config"]]["number_of_groups"]
+    prefix = config["vote_form"][phase]["title"]
+    groups = {f"{prefix}{i}": set() for i in range(1, count + 1)}
+    by_name = {form["name"]: form["id"] for form in forms}
+    if (
+        not groups or by_name.keys() != groups.keys() or len(forms) != count
+        or any(not isinstance(fid, str) or not fid.strip() for fid in by_name.values())
+        or len(set(by_name.values())) != count
+    ):
+        raise ValueError("対象部門のフォームが不足、重複、または設定外です")
+
+    ids = [row["video_id"] for row in videos]
+    if any(not isinstance(v, str) or not v or v != v.strip() for v in ids) or len(set(ids)) != len(ids):
+        raise ValueError("動画 ID が不正または重複しています")
+    status = config["status"]["sp" if phase == "sp" else "rookie"]
+    for row in vote_grouping.select_eligible_videos(videos, status):
+        group = row[stage["group_id"]]
+        if group == "":
+            continue
+        name = f"{prefix}{group}"
+        if name not in groups:
+            raise ValueError("グループ番号が設定範囲外です")
+        groups[name].add(row["video_id"])
+
+    rankings = []
+    for name, expected in groups.items():
+        questions = get_question_map(service, by_name[name])
+        question_ids = {title.rsplit("_", 1)[-1] for title in questions.values() if "_" in title}
+        if not expected or question_ids != expected or len(questions) != len(expected):
+            raise ValueError(f"{name} の出題対象が動画一覧と一致しません")
+        responses = fetch_form_responses(service, by_name[name])
+        if not responses:
+            continue
+        votes = convert_form_responses(responses, questions)
+        result = aggregate_votes(votes)
+        # 同名曲の合算などで一部の動画が欠落した場合も公開しない。
+        if len(result) != len(expected) or {r["動画ID"] for r in result} != expected:
+            raise ValueError(f"{name} の集計結果が不完全です")
+        for row in result:
+            rank = row["順位"]
+            if type(rank) is not int or not 1 <= rank <= len(expected):
+                raise ValueError("集計順位が不正です")
+        rankings.extend(result)
+    return rankings
+
+
+def aggregate_stage(service, forms, video_sheet, config, phase):
+    stage = PHASE_CONFIG[phase]
+    videos = sheet_client.fetch_sheet_data(video_sheet)
+    ranking = collect_stage_rankings(service, forms, videos, config, phase)
+
+    # 各出力先の見出し・置換範囲をすべて確認してから書き込みを開始する。
+    sheets = config["spreadsheets"]
+    internal = sheets["score_list"]
+    public = sheets[stage["public_score_config"]]
+    score_sheet = sheet_client.connect_sheet_from_env(
+        internal["name"], internal[stage["score_sheet"]]
     )
-
-    sheet_client.update_sheet(
-        public_score_sheet,
-        public_data,
+    public_sheet = sheet_client.connect_sheet_from_env(public["name"], public["sheet"])
+    headers = [
+        "video_id", stage["group_id"], stage["score"], stage["vote_count"], stage["average_score"]
+    ]
+    scores = sheet_client.replacement_rows(score_sheet, headers, score_rows(ranking, videos, phase))
+    published = sheet_client.replacement_rows(
+        public_sheet, PUBLIC_HEADERS, public_score_rows(ranking, videos, config, phase)
     )
-
-    print(f"Successfully updated public_{phase}_score.")
+    if sheet_client.fetch_sheet_data(video_sheet) != videos:
+        raise ValueError("集計中に動画一覧が変更されました")
+    sheet_client.update_sheet_columns(
+        video_sheet, rank_rows(videos, ranking, phase), [stage["rank"]]
+    )
+    sheet_client.update_sheet_rows(score_sheet, scores)
+    sheet_client.update_sheet_rows(public_sheet, published)
 
 
 def main():
@@ -429,97 +429,9 @@ def main():
         forms_folder_id,
     )
 
-    forms = sorted(forms, key=lambda x: x["name"])
-
-    aggregation_config = phase_config["aggregation_config"]
-
-    number_of_groups = config[aggregation_config]["number_of_groups"]
-
-    all_rankings = []
-
-    for form in forms[:number_of_groups]:
-
-        print(f"\n===== {form['name']} =====")
-
-        form_id = form["id"]
-
-        responses = fetch_form_responses(
-            form_service,
-            form_id,
-        )
-
-        print("Number of responses:", len(responses))
-
-        if not responses:
-
-            print("No responses found. Skip.")
-
-            continue
-
-        # Convert Responses
-        # 回答を変換する
-
-        question_map = get_question_map(
-            form_service,
-            form_id,
-        )
-
-        votes = convert_form_responses(
-            responses,
-            question_map,
-        )
-
-        # Aggregate Votes
-        # 集計機能
-
-        ranking = aggregate_votes(votes)
-
-        all_rankings.extend(ranking)
-
-    # Update video_list
-    # video_listを更新する
-
-    print("\n===== Updating video_list =====")
-
-    # Load video_list sheet.
-    # video_listを取得する。
-
     sheet_config = config["spreadsheets"]["video_list"]
-
-    video_sheet = sheet_client.connect_sheet(
-        os.getenv("GOOGLE_APPLICATION_CREDENTIALS"),
-        sheet_config["name"],
-        sheet_config["sheet"],
-    )
-
-    video_data = sheet_client.fetch_sheet_data(video_sheet)
-
-    if not video_data:
-
-        print("No video data found.")
-
-        return
-
-    update_rank(
-        video_sheet,
-        video_data,
-        all_rankings,
-        phase,
-    )
-
-    update_score(
-        all_rankings,
-        video_data,
-        config,
-        phase,
-    )
-
-    update_public_score(
-        all_rankings,
-        video_data,
-        config,
-        phase,
-    )
+    video_sheet = sheet_client.connect_sheet_from_env(sheet_config["name"], sheet_config["sheet"])
+    aggregate_stage(form_service, forms, video_sheet, config, phase)
 
 
 if __name__ == "__main__":
