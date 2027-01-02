@@ -17,7 +17,7 @@ frontend 内で npm ci を実行し、npm run dev で localhost:3000 を開く�
 - SPREADSHEET_ID_VIDEOS、SPREADSHEET_ID_VOTEFORM、SPREADSHEET_ID_VOTECOUNTS、SPREADSHEET_ID_DERIVATIVE、SPREADSHEET_ID_NOTES はサーバー側で使う公開用データの ID。バックエンドのシート名と ID は別途対応付ける。NEXT_PUBLIC_SITE_URL と NEXT_PUBLIC_GOOGLE_ANALYTICS_ID は公開値。
 - 動画の status はルーキー・EX・SP。各部門の正整数のグループ番号を静的ルートに使う。フォーム一覧は手動で URL・期間・グループの整合を確認する。二次創作のフロント側は check を判定しないため、必ず承認済みの行だけを渡す。紹介配信予定などの分類名を src/config/config.ts に合わせる。非公開の回答シートを直接指定しない。
 - 投票数は本戦 prelim 中の予選、final 中の決勝だけ公開する。集計中・結果発表後は非公開。SP は src/config/voteCounts.ts とバックエンドの両方で公開停止中。
-- 参加表明カードは開発利用承認済みの public/participation-card/template-utaite.png を使用する。正式版は Phase 7 で素材を配置し、src/config/participationCard.ts の参照・寸法・文字位置を合わせて実画像を書き出す。
+- 参加表明カードは本当のルーキー祭り2026秋の素材を仮使用している。2027春の正式デザインが承認されるまで、トップと作成ページの注意書きを残す。正式素材への差し替えは[フロントエンドの手順](frontend/README.md#参加表明カード)に従い、保存したPNGも確認する。
 
 ## CI と運用テンプレート
 

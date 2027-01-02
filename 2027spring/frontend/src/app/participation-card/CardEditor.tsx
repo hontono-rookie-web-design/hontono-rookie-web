@@ -1,33 +1,12 @@
 "use client";
 
-import { CARD_TEMPLATE } from "@/config/participationCard";
+import { CARD_DRAWING, CARD_OPTIONS, CARD_TEMPLATE, type CardOptionValue } from "@/config/participationCard";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-// The original template is 1200 x 1600. Keep this resolution for PNG exports.
-// 元のテンプレートは1200 x 1600です。PNG形式で書き出す際は、この解像度を維持してください。
+// Preview and export share the template's native resolution.
+// プレビューとPNG出力にはテンプレートの原寸を使う。
 const { width: CARD_WIDTH, height: CARD_HEIGHT, src: TEMPLATE_SRC } = CARD_TEMPLATE;
 
-// Approximate locations measured from the official Utaite template.
-// 公式の「歌い手」テンプレートから計測したおおよその位置。
-// Adjust these numbers later if the text/checkmarks need small corrections.
-// テキストやチェックマークに微調整が必要な場合は、後から数値を修正してください。
-const PROFILE_X = 272;
-const PROFILE_Y = 391;
-const PROFILE_RADIUS_X = 222;
-const PROFILE_RADIUS_Y = 208;
-
-const PLATFORM_OPTIONS = [
-  { value: "youtube", label: "YouTube", x: 578, y: 517 },
-  { value: "niconico", label: "ニコニコ", x: 870, y: 519 },
-  { value: "iriam", label: "IRIAM", x: 578, y: 553 },
-  { value: "colorsing", label: "ColorSing", x: 870, y: 555 },
-  { value: "other", label: "その他", x: 578, y: 589 },
-] as const;
-
-type Platform = (typeof PLATFORM_OPTIONS)[number]["value"];
-type StageChoice = "yes" | "no" | "";
-type AfterpartyChoice = "yes" | "no" | "what" | "";
-type FavoriteType = "song" | "vocaloidP";
 type TextAppearance = {
   color: string;
   fontFamily: string;
@@ -44,7 +23,7 @@ function getCardColor(variable: string, fallback: string): string {
 }
 
 const DEFAULT_TEXT_APPEARANCE: TextAppearance = {
-  color: "#222222",
+  color: "#42210b",
   fontFamily: "sans-serif",
   sizeScale: 1,
   colorCustomized: false,
@@ -52,15 +31,18 @@ const DEFAULT_TEXT_APPEARANCE: TextAppearance = {
 type CardValues = {
   name: string;
   profileImage: string | null;
-  platforms: Platform[];
-  otherPlatform: string;
+  activityHistory: string;
+  vocaloid: string;
   genre: string;
-  favoriteSinger: string;
-  favoriteSongOrVocaloidP: string;
-  favoriteTypes: FavoriteType[];
-  stageChoice: StageChoice;
-  afterpartyChoice: AfterpartyChoice;
-  message: string;
+  favoriteArtist: string;
+  participationStatus: CardOptionValue<"participationStatus"> | "";
+  obGeneration: string;
+  selectedSNS: CardOptionValue<"sns">[];
+  selectedRoles: CardOptionValue<"roles">[];
+  selectedActivities: CardOptionValue<"activities">[];
+  selectedCategories: CardOptionValue<"categories">[];
+  otherCategory: string;
+  iconicLine: string;
   textAppearance: TextAppearance;
 };
 
@@ -104,150 +86,100 @@ function loadCachedImage(
 }
 
 function drawProfileImage(ctx: CanvasRenderingContext2D, image: HTMLImageElement) {
-  const width = PROFILE_RADIUS_X * 2;
-  const height = PROFILE_RADIUS_Y * 2;
-
+  const { centerX, centerY, radius } = CARD_DRAWING.profile;
+  const diameter = radius * 2;
   const sourceSize = Math.min(image.width, image.height);
   const sourceX = (image.width - sourceSize) / 2;
   const sourceY = (image.height - sourceSize) / 2;
 
+  // Crop the central square before fitting it into the circular frame.
+  // 中央の正方形を切り出し、縦横比を保ったまま円形の枠に収める。
   ctx.save();
-
-  // Match the slightly elliptical frame in the template.
-  // テンプレート内の、わずかに楕円形のフレームに合わせる。
-  ctx.beginPath();
-  ctx.ellipse(PROFILE_X, PROFILE_Y, PROFILE_RADIUS_X, PROFILE_RADIUS_Y, 0, 0, Math.PI * 2);
-  ctx.clip();
-
-  ctx.drawImage(
-    image,
-    sourceX,
-    sourceY,
-    sourceSize,
-    sourceSize,
-    PROFILE_X - PROFILE_RADIUS_X,
-    PROFILE_Y - PROFILE_RADIUS_Y,
-    width,
-    height,
-  );
-
-  ctx.restore();
+  try {
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(
+      image, sourceX, sourceY, sourceSize, sourceSize,
+      centerX - radius, centerY - radius, diameter, diameter,
+    );
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawCheck(ctx: CanvasRenderingContext2D, x: number, y: number, color: string) {
+  const { lineWidth, lineCap, lineJoin, path } = CARD_DRAWING.checkmark;
   ctx.save();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 6;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.beginPath();
-  ctx.moveTo(x - 11, y);
-  ctx.lineTo(x - 3, y + 9);
-  ctx.lineTo(x + 14, y - 13);
-  ctx.stroke();
-  ctx.restore();
+  try {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.lineCap = lineCap;
+    ctx.lineJoin = lineJoin;
+    ctx.beginPath();
+    path.forEach(([dx, dy], index) => {
+      if (index === 0) ctx.moveTo(x + dx, y + dy);
+      else ctx.lineTo(x + dx, y + dy);
+    });
+    ctx.stroke();
+  } finally {
+    ctx.restore();
+  }
 }
 
-// Single-line text: use a smaller actual font size as needed, rather than horizontally squashing the characters with fillText(maxWidth).
-// 1行のテキスト：fillText(maxWidth) を使って文字を横方向に押しつぶすのではなく、必要に応じて、実際のフォントサイズを小さくする。
+// Reserve space for the ellipsis without splitting a surrogate pair.
+// サロゲートペアを分割せず、省略記号も含めて欄内に収める。
+function ellipsize(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
+  if (ctx.measureText("…").width > maxWidth) return "";
+  const chars = Array.from(text);
+  while (chars.length && ctx.measureText(chars.join("") + "…").width > maxWidth) {
+    chars.pop();
+  }
+  return chars.join("") + "…";
+}
 
 function drawFittedText(
   ctx: CanvasRenderingContext2D,
   text: string,
-  centerX: number,
-  centerY: number,
-  maxWidth: number,
-  initialSize: number,
-  minSize: number,
+  layout: (typeof CARD_DRAWING.text)[keyof typeof CARD_DRAWING.text],
   appearance: TextAppearance,
 ) {
   if (!text.trim()) return;
+  const { x, y, maxWidth, fontSize, align, fontWeight } = layout;
+  // Allow extra shrinking below the 70% slider minimum for narrow fields.
+  // 狭い欄ではスライダーの下限（70%）より小さくしてから省略する。
+  const minSize = Math.round(fontSize * 0.6);
 
   ctx.save();
-  ctx.fillStyle = appearance.color;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
+  try {
+    ctx.fillStyle = appearance.color;
+    ctx.textAlign = align;
+    ctx.textBaseline = CARD_DRAWING.textBaseline;
 
-  let size = Math.max(minSize, Math.round(initialSize * appearance.sizeScale));
-
-  while (size > minSize) {
-    ctx.font = `bold ${size}px ${appearance.fontFamily}`;
-    if (ctx.measureText(text).width <= maxWidth) break;
-    size -= 1;
+    // Shrink the font first. At the minimum size, truncate without horizontal scaling.
+    // まずフォントを縮小し、最小サイズでも収まらない場合は横に圧縮せず省略する。
+    let size = Math.max(minSize, Math.round(fontSize * appearance.sizeScale));
+    let line = text;
+    for (; size >= minSize; size--) {
+      ctx.font = `${fontWeight} ${size}px ${appearance.fontFamily}`;
+      if (ctx.measureText(text).width <= maxWidth) break;
+      if (size === minSize) line = ellipsize(ctx, text, maxWidth);
+    }
+    const left = align === "left" ? x : x - maxWidth / 2;
+    ctx.beginPath();
+    ctx.rect(left, 0, maxWidth, ctx.canvas.height);
+    ctx.clip();
+    ctx.fillText(line, x, y);
+  } finally {
+    ctx.restore();
   }
-
-  ctx.font = `bold ${size}px ${appearance.fontFamily}`;
-  ctx.fillText(text, centerX, centerY, maxWidth);
-
-  ctx.restore();
 }
 
-// Wrap text and center the entire text block within its white rectangle.
-// テキストを折り返し、白い長方形の中でテキストブロック全体を中央に配置する。
-// Reduce the actual font size if needed; do not stretch/squash characters.
-// 必要に応じてフォントサイズを小さくすること。文字を引き伸ばしたり、押しつぶしたりしてはならない。
-function drawCenteredWrappedText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  centerX: number,
-  centerY: number,
-  maxWidth: number,
-  maxHeight: number,
-  initialSize = 38,
-  minSize = 18,
-  appearance: TextAppearance = DEFAULT_TEXT_APPEARANCE,
-) {
-  if (!text.trim()) return;
-
-  ctx.save();
-  ctx.fillStyle = appearance.color;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-
-  let size = Math.max(minSize, Math.round(initialSize * appearance.sizeScale));
-  let lines: string[] = [];
-  let lineHeight = 0;
-
-  // Choose a font size that keeps the whole wrapped block in the box.
-  // 折り返されたブロック全体がボックス内に収まるようなフォントサイズを選択してください。
-  for (; size >= minSize; size--) {
-    ctx.font = `bold ${size}px ${appearance.fontFamily}`;
-    lines = wrapLines(ctx, text, maxWidth);
-    lineHeight = size * 1.3;
-    if (lines.length * lineHeight <= maxHeight) break;
-  }
-
-  size = Math.max(size, minSize);
-  ctx.font = `bold ${size}px ${appearance.fontFamily}`;
-  lines = wrapLines(ctx, text, maxWidth);
-  lineHeight = size * 1.3;
-
-  // Even at the minimum font size, never draw outside the text area.
-  // 最小フォントサイズであっても、テキスト領域の外側には決して描画しないこと。
-  const maxVisibleLines = Math.max(1, Math.floor(maxHeight / lineHeight));
-  const visibleLines = lines.slice(0, maxVisibleLines);
-  if (lines.length > maxVisibleLines) {
-    const last = visibleLines.length - 1;
-    let ending = visibleLines[last];
-    while (ending && ctx.measureText(`${ending}…`).width > maxWidth) {
-      ending = ending.slice(0, -1);
-    }
-    visibleLines[last] = `${ending}…`;
-  }
-
-  // Vertically center the whole group, not just the first line.
-  // 最初の行だけでなく、グループ全体を垂直方向に中央揃えにする。
-  const firstY = centerY - ((visibleLines.length - 1) * lineHeight) / 2;
-
-  ctx.beginPath();
-  ctx.rect(centerX - maxWidth / 2, centerY - maxHeight / 2, maxWidth, maxHeight);
-  ctx.clip();
-
-  visibleLines.forEach((line, index) => {
-    ctx.fillText(line, centerX, firstY + index * lineHeight, maxWidth);
-  });
-
-  ctx.restore();
+function limitLines(ctx: CanvasRenderingContext2D, lines: string[], maxLines: number, maxWidth: number) {
+  if (lines.length <= maxLines) return lines;
+  const visible = lines.slice(0, maxLines);
+  visible[maxLines - 1] = ellipsize(ctx, visible[maxLines - 1], maxWidth);
+  return visible;
 }
 
 function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
@@ -268,10 +200,32 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
   return lines;
 }
 
-// Center the final message inside the large bottom white rectangle.
-// 最後のメッセージを、下部にある大きな白い長方形の中央に配置する。
-function drawMessage(ctx: CanvasRenderingContext2D, message: string, appearance: TextAppearance) {
-  drawCenteredWrappedText(ctx, message, 600, 1434, 1040, 166, 40, 22, appearance);
+// Keep the first line and row spacing fixed as the user changes font size.
+// 文字サイズを変更しても、ひとこと欄の1行目の位置と行間は固定する。
+function drawIconicLine(ctx: CanvasRenderingContext2D, iconicLine: string, appearance: TextAppearance) {
+  if (!iconicLine.trim()) return;
+  const { centerX, startY, maxWidth, fontSize, fontWeight, align, lineHeight, maxLines } =
+    CARD_DRAWING.iconicLine;
+
+  ctx.save();
+  try {
+    ctx.fillStyle = appearance.color;
+    ctx.textAlign = align;
+    ctx.textBaseline = CARD_DRAWING.textBaseline;
+    const size = Math.min(lineHeight, Math.round(fontSize * appearance.sizeScale));
+    ctx.font = `${fontWeight} ${size}px ${appearance.fontFamily}`;
+    const lines = wrapLines(ctx, iconicLine, maxWidth);
+    const visible = limitLines(ctx, lines, maxLines, maxWidth);
+
+    ctx.beginPath();
+    ctx.rect(centerX - maxWidth / 2, startY - lineHeight / 2, maxWidth, lineHeight * maxLines);
+    ctx.clip();
+    visible.forEach((line, index) => {
+      ctx.fillText(line, centerX, startY + index * lineHeight);
+    });
+  } finally {
+    ctx.restore();
+  }
 }
 
 async function renderCard(
@@ -302,69 +256,42 @@ async function renderCard(
 
   const markColor = values.textAppearance.colorCustomized
     ? values.textAppearance.color
-    : getCardColor("--color-card-default-mark", "#FF0208");
+    : getCardColor("--color-card-default-mark", "#c34732");
 
-  // お名前
-  drawFittedText(ctx, values.name, 849, 340, 590, 48, 24, values.textAppearance);
+  const { text } = CARD_DRAWING;
+  drawFittedText(ctx, values.name, text.name, values.textAppearance);
+  drawFittedText(ctx, values.activityHistory, text.activityHistory, values.textAppearance);
+  drawFittedText(ctx, values.vocaloid, text.vocaloid, values.textAppearance);
+  drawFittedText(ctx, values.genre, text.genre, values.textAppearance);
+  drawFittedText(ctx, values.favoriteArtist, text.favoriteArtist, values.textAppearance);
 
-  // 活動プラットフォーム（multiple selections）
-  PLATFORM_OPTIONS.forEach((option) => {
-    if (values.platforms.includes(option.value)) {
-      drawCheck(ctx, option.x, option.y, markColor);
+  // Hidden inputs keep their drafts but never appear on the card.
+  // 非表示の入力欄は値を保持し、カードには描画しない。
+  if (values.participationStatus === "ob") {
+    drawFittedText(ctx, values.obGeneration, text.obGeneration, values.textAppearance);
+  }
+  if (values.selectedCategories.includes("other")) {
+    drawFittedText(ctx, values.otherCategory, text.otherCategory, values.textAppearance);
+  }
+
+  const drawSelections = <T extends string,>(
+    options: readonly { value: T; x: number; y: number }[],
+    selected: readonly NoInfer<T>[],
+  ) => {
+    for (const option of options) {
+      if (selected.includes(option.value)) drawCheck(ctx, option.x, option.y, markColor);
     }
-  });
-  if (values.platforms.includes("other")) {
-    drawFittedText(ctx, values.otherPlatform, 845, 625, 450, 36, 24, values.textAppearance);
-  }
+  };
 
-  // My Favorite fields: centered in both directions, with automatic wrapping.
-  // 「お気に入り」フィールド：縦横ともに中央揃えで、自動折り返しあり。
-  // The white rectangles are x=38..585 / 628..1175 and y=756..894 / 960..1098.
-  // 白い長方形の範囲は、x=38～585 / 628～1175、y=756～894 / 960～1098 です。
-  drawCenteredWrappedText(ctx, values.genre, 311, 826, 490, 110, 38, 18, values.textAppearance);
-  drawCenteredWrappedText(
-    ctx,
-    values.favoriteSinger,
-    902,
-    826,
-    490,
-    110,
-    38,
-    18,
-    values.textAppearance,
+  const status = CARD_OPTIONS.participationStatus.find(
+    (option) => option.value === values.participationStatus,
   );
-  drawCenteredWrappedText(
-    ctx,
-    values.favoriteSongOrVocaloidP,
-    311,
-    1028,
-    490,
-    110,
-    38,
-    18,
-    values.textAppearance,
-  );
-
-  // 好きな曲・ボカロPの選択をチェックマークで表示
-  if (values.favoriteTypes.includes("song")) {
-    drawCheck(ctx, 247, 947, markColor);
-  }
-
-  if (values.favoriteTypes.includes("vocaloidP")) {
-    drawCheck(ctx, 495, 947, markColor);
-  }
-
-  // 無名歌唱ステージ参加（single choice）
-  if (values.stageChoice === "yes") drawCheck(ctx, 672, 1002, markColor);
-  if (values.stageChoice === "no") drawCheck(ctx, 672, 1039, markColor);
-
-  // 本当のルーキー打ち上げ祭りに参加したいですか？（single choice）
-  if (values.afterpartyChoice === "yes") drawCheck(ctx, 179, 1187, markColor);
-  if (values.afterpartyChoice === "no") drawCheck(ctx, 179, 1223, markColor);
-  if (values.afterpartyChoice === "what") drawCheck(ctx, 590, 1187, markColor);
-
-  // 最後に意気込みを聞かせてください！
-  drawMessage(ctx, values.message, values.textAppearance);
+  if (status) drawCheck(ctx, status.x, status.y, markColor);
+  drawSelections(CARD_OPTIONS.roles, values.selectedRoles);
+  drawSelections(CARD_OPTIONS.activities, values.selectedActivities);
+  drawSelections(CARD_OPTIONS.categories, values.selectedCategories);
+  drawSelections(CARD_OPTIONS.sns, values.selectedSNS);
+  drawIconicLine(ctx, values.iconicLine, values.textAppearance);
 }
 
 const fieldClass =
@@ -379,21 +306,61 @@ const fieldsetClass = "grid min-w-0 grid-cols-1 gap-2 rounded-lg border border-b
 const smallButtonClass =
   "w-fit cursor-pointer rounded-lg border border-base-content/30 bg-base-100 px-3 py-2.5 text-base text-base-content hover:bg-base-200";
 
+function CheckboxGroup<T extends string>({
+  legend, options, selected, setSelected, children,
+}: {
+  legend: string;
+  options: readonly { value: T; label: string }[];
+  selected: NoInfer<T>[];
+  setSelected: React.Dispatch<React.SetStateAction<NoInfer<T>[]>>;
+  children?: React.ReactNode;
+}) {
+  function toggle(value: T) {
+    setSelected((previous) =>
+      previous.includes(value) ? previous.filter((item) => item !== value) : [...previous, value],
+    );
+  }
+
+  return (
+    <fieldset className={fieldsetClass}>
+      <legend className="font-bold">{legend}（複数選択可）</legend>
+      <div className="flex flex-wrap gap-x-[22px] gap-y-3">
+        {options.map(({ value, label }) => (
+          <label key={value} className={choiceClass}>
+            <input
+              type="checkbox"
+              className="accent-primary"
+              value={value}
+              checked={selected.includes(value)}
+              onChange={() => toggle(value)}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+      {children}
+    </fieldset>
+  );
+}
+
 export default function CardEditor({ eventName }: { eventName: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageCacheRef = useRef(new Map<string, Promise<HTMLImageElement>>());
   const [name, setName] = useState("");
   const [profileImage, setProfileImage] = useState<string | null>(null);
-  const [platforms, setPlatforms] = useState<Platform[]>([]);
-  const [otherPlatform, setOtherPlatform] = useState("");
+  const [activityHistory, setActivityHistory] = useState("");
+  const [vocaloid, setVocaloid] = useState("");
   const [genre, setGenre] = useState("");
-  const [favoriteSinger, setFavoriteSinger] = useState("");
-  const [favoriteSongOrVocaloidP, setFavoriteSongOrVocaloidP] = useState("");
-  const [favoriteTypes, setFavoriteTypes] = useState<FavoriteType[]>([]);
-  const [stageChoice, setStageChoice] = useState<StageChoice>("");
-  const [afterpartyChoice, setAfterpartyChoice] = useState<AfterpartyChoice>("");
-  const [message, setMessage] = useState("");
+  const [favoriteArtist, setFavoriteArtist] = useState("");
+  const [participationStatus, setParticipationStatus] = useState<CardValues["participationStatus"]>("");
+  const [obGeneration, setObGeneration] = useState("");
+  const [selectedSNS, setSelectedSNS] = useState<CardValues["selectedSNS"]>([]);
+  const [selectedRoles, setSelectedRoles] = useState<CardValues["selectedRoles"]>([]);
+  const [selectedActivities, setSelectedActivities] = useState<CardValues["selectedActivities"]>([]);
+  const [selectedCategories, setSelectedCategories] = useState<CardValues["selectedCategories"]>([]);
+  const [otherCategory, setOtherCategory] = useState("");
+  const [iconicLine, setIconicLine] = useState("");
   const defaultColor = useSyncExternalStore(
     subscribeCardColor,
     getDefaultTextColor,
@@ -418,15 +385,18 @@ export default function CardEditor({ eventName }: { eventName: string }) {
     () => ({
       name,
       profileImage,
-      platforms,
-      otherPlatform,
+      activityHistory,
+      vocaloid,
       genre,
-      favoriteSinger,
-      favoriteSongOrVocaloidP,
-      favoriteTypes,
-      stageChoice,
-      afterpartyChoice,
-      message,
+      favoriteArtist,
+      participationStatus,
+      obGeneration,
+      selectedSNS,
+      selectedRoles,
+      selectedActivities,
+      selectedCategories,
+      otherCategory,
+      iconicLine,
       textAppearance: {
         color: textColor,
         fontFamily: textFont,
@@ -437,15 +407,18 @@ export default function CardEditor({ eventName }: { eventName: string }) {
     [
       name,
       profileImage,
-      platforms,
-      otherPlatform,
+      activityHistory,
+      vocaloid,
       genre,
-      favoriteSinger,
-      favoriteSongOrVocaloidP,
-      favoriteTypes,
-      stageChoice,
-      afterpartyChoice,
-      message,
+      favoriteArtist,
+      participationStatus,
+      obGeneration,
+      selectedSNS,
+      selectedRoles,
+      selectedActivities,
+      selectedCategories,
+      otherCategory,
+      iconicLine,
       textColor,
       textFont,
       textSize,
@@ -502,20 +475,6 @@ export default function CardEditor({ eventName }: { eventName: string }) {
     setProfileImage(objectUrl);
   }
 
-  function togglePlatform(platform: Platform) {
-    setPlatforms((previous) =>
-      previous.includes(platform)
-        ? previous.filter((item) => item !== platform)
-        : [...previous, platform],
-    );
-  }
-
-  function toggleFavoriteType(type: FavoriteType) {
-    setFavoriteTypes((previous) =>
-      previous.includes(type) ? previous.filter((item) => item !== type) : [...previous, type],
-    );
-  }
-
   async function downloadCard() {
     setError("");
     setExporting(true);
@@ -523,6 +482,9 @@ export default function CardEditor({ eventName }: { eventName: string }) {
       // Render again from current React state, not a potentially stale preview.
       // 古くなっている可能性があるプレビューではなく、現在のReact状態から再レンダリングする。
       const exportCanvas = document.createElement("canvas");
+      // Match the preview's language for font fallback on the detached canvas.
+      // DOM外の保存用キャンバスでもプレビューと同じ言語で代替フォントを選ぶ。
+      exportCanvas.lang = document.documentElement.lang;
       await renderCard(exportCanvas, values, imageCacheRef.current);
       const blob = await new Promise<Blob>((resolve, reject) => {
         exportCanvas.toBlob((result) => {
@@ -563,23 +525,23 @@ export default function CardEditor({ eventName }: { eventName: string }) {
 
       <div className="grid min-w-0 grid-cols-1 gap-[22px]">
         <label className={sectionClass}>
-          <strong>お名前（最大30文字）</strong>
+          <strong>名前 / よみかた（最大40文字）</strong>
           <input
             className={fieldClass}
             type="text"
             value={name}
-            maxLength={30}
+            maxLength={40}
             onChange={(event) => setName(event.target.value)}
-            placeholder="お名前を入力"
+            placeholder="名前 / よみかたを入力"
           />
         </label>
 
         <div className={sectionClass}>
-          <label htmlFor="utaite-avatar">
+          <label htmlFor="card-avatar">
             <strong>プロフィール画像</strong>
           </label>
           <input
-            id="utaite-avatar"
+            id="card-avatar"
             ref={fileInputRef}
             type="file"
             accept="image/png,image/jpeg,image/webp"
@@ -602,167 +564,146 @@ export default function CardEditor({ eventName }: { eventName: string }) {
           )}
         </div>
 
-        <fieldset className={fieldsetClass}>
-          <legend className="font-bold">活動プラットフォーム（複数選択可）</legend>
-          <div className="flex flex-wrap gap-x-[22px] gap-y-3">
-            {PLATFORM_OPTIONS.map((option) => (
-              <label key={option.value} className={choiceClass}>
-                <input
-                  type="checkbox"
-                  className="accent-primary"
-                  checked={platforms.includes(option.value)}
-                  onChange={() => togglePlatform(option.value)}
-                />
-                {option.label}
-              </label>
-            ))}
-          </div>
-          {platforms.includes("other") && (
+        <CheckboxGroup
+          legend="参加タイプ"
+          options={CARD_OPTIONS.roles}
+          selected={selectedRoles}
+          setSelected={setSelectedRoles}
+        />
+        <CheckboxGroup
+          legend="対応可能な活動"
+          options={CARD_OPTIONS.activities}
+          selected={selectedActivities}
+          setSelected={setSelectedActivities}
+        />
+        <CheckboxGroup
+          legend="活動カテゴリー"
+          options={CARD_OPTIONS.categories}
+          selected={selectedCategories}
+          setSelected={setSelectedCategories}
+        >
+          {selectedCategories.includes("other") && (
             <label className={sectionClass}>
-              <span>その他のプラットフォーム（最大25文字）</span>
+              <span>その他の活動（最大20文字）</span>
               <input
                 className={fieldClass}
-                value={otherPlatform}
-                maxLength={25}
-                onChange={(event) => setOtherPlatform(event.target.value)}
-                placeholder="サービス名など"
+                type="text"
+                value={otherCategory}
+                maxLength={20}
+                onChange={(event) => setOtherCategory(event.target.value)}
+              />
+            </label>
+          )}
+        </CheckboxGroup>
+
+        <fieldset className={fieldsetClass}>
+          <legend className="font-bold">参加区分</legend>
+          <div className="flex flex-wrap items-center gap-x-[22px] gap-y-3">
+            {CARD_OPTIONS.participationStatus.map(({ value, label }) => (
+              <label key={value} className={choiceClass}>
+                <input
+                  type="radio"
+                  className="accent-primary"
+                  name="participation-status"
+                  value={value}
+                  checked={participationStatus === value}
+                  onChange={() => setParticipationStatus(value)}
+                />
+                {label}
+              </label>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                setParticipationStatus("");
+                setObGeneration("");
+              }}
+              className={smallButtonClass}
+            >
+              選択を解除
+            </button>
+          </div>
+          {participationStatus === "ob" && (
+            <label className={sectionClass}>
+              <span>OBの期数（半角数字3桁まで）</span>
+              <input
+                className={fieldClass}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={3}
+                value={obGeneration}
+                onChange={(event) => setObGeneration(event.target.value.replace(/[^0-9]/g, "").slice(0, 3))}
               />
             </label>
           )}
         </fieldset>
 
-        <label className={sectionClass}>
-          <strong>ジャンル（最大51文字）</strong>
-          <input
-            className={fieldClass}
-            value={genre}
-            maxLength={51}
-            onChange={(event) => setGenre(event.target.value)}
-          />
-        </label>
+        <CheckboxGroup
+          legend="SNS"
+          options={CARD_OPTIONS.sns}
+          selected={selectedSNS}
+          setSelected={setSelectedSNS}
+        />
 
-        <label className={sectionClass}>
-          <strong>好きな歌い手（最大51文字）</strong>
-          <input
-            className={fieldClass}
-            value={favoriteSinger}
-            maxLength={51}
-            onChange={(event) => setFavoriteSinger(event.target.value)}
-          />
-        </label>
-
-        <div className={sectionClass}>
-          <strong>好きな曲 or ボカロP（最大51文字）</strong>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <label className={choiceClass}>
-              <input
-                type="checkbox"
-                className="accent-primary"
-                checked={favoriteTypes.includes("song")}
-                onChange={() => toggleFavoriteType("song")}
-              />
-              好きな曲
-            </label>
-            <label className={choiceClass}>
-              <input
-                type="checkbox"
-                className="accent-primary"
-                checked={favoriteTypes.includes("vocaloidP")}
-                onChange={() => toggleFavoriteType("vocaloidP")}
-              />
-              ボカロP
-            </label>
-          </div>
-          <input
-            className={fieldClass}
-            value={favoriteSongOrVocaloidP}
-            maxLength={51}
-            onChange={(event) => setFavoriteSongOrVocaloidP(event.target.value)}
-            placeholder="好きな曲名やボカロP名を入力"
-            aria-label="好きな曲 or ボカロP"
-          />
-          <small>両方選択できます。選択した項目にチェックマークが付きます。</small>
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+          <label className={sectionClass}>
+            <strong>活動歴（最大30文字）</strong>
+            <input
+              className={fieldClass}
+              type="text"
+              value={activityHistory}
+              maxLength={30}
+              onChange={(event) => setActivityHistory(event.target.value)}
+              placeholder="例：2年"
+            />
+          </label>
+          <label className={sectionClass}>
+            <strong>使用ボカロ（最大30文字）</strong>
+            <input
+              className={fieldClass}
+              type="text"
+              value={vocaloid}
+              maxLength={30}
+              onChange={(event) => setVocaloid(event.target.value)}
+              placeholder="例：初音ミク"
+            />
+          </label>
+          <label className={sectionClass}>
+            <strong>ジャンル（最大30文字）</strong>
+            <input
+              className={fieldClass}
+              type="text"
+              value={genre}
+              maxLength={30}
+              onChange={(event) => setGenre(event.target.value)}
+              placeholder="例：ロック"
+            />
+          </label>
+          <label className={sectionClass}>
+            <strong>好きなアーティスト（最大30文字）</strong>
+            <input
+              className={fieldClass}
+              type="text"
+              value={favoriteArtist}
+              maxLength={30}
+              onChange={(event) => setFavoriteArtist(event.target.value)}
+              placeholder="好きなアーティスト名"
+            />
+          </label>
         </div>
 
-        <fieldset className={fieldsetClass}>
-          <legend className="font-bold">無名歌唱ステージ参加（仮テンプレート用）</legend>
-          <label className={choiceClass}>
-            <input
-              type="radio"
-              className="accent-primary"
-              name="stage"
-              checked={stageChoice === "yes"}
-              onChange={() => setStageChoice("yes")}
-            />
-            参加する
-          </label>
-          <label className={choiceClass}>
-            <input
-              type="radio"
-              className="accent-primary"
-              name="stage"
-              checked={stageChoice === "no"}
-              onChange={() => setStageChoice("no")}
-            />
-            参加しない
-          </label>
-          <button type="button" onClick={() => setStageChoice("")} className={smallButtonClass}>
-            選択を解除
-          </button>
-        </fieldset>
-
-        <fieldset className={fieldsetClass}>
-          <legend className="font-bold">打ち上げ祭りへの参加希望（仮テンプレート用）</legend>
-          <label className={choiceClass}>
-            <input
-              type="radio"
-              className="accent-primary"
-              name="afterparty"
-              checked={afterpartyChoice === "yes"}
-              onChange={() => setAfterpartyChoice("yes")}
-            />
-            参加したい
-          </label>
-          <label className={choiceClass}>
-            <input
-              type="radio"
-              className="accent-primary"
-              name="afterparty"
-              checked={afterpartyChoice === "no"}
-              onChange={() => setAfterpartyChoice("no")}
-            />
-            参加できない
-          </label>
-          <label className={choiceClass}>
-            <input
-              type="radio"
-              className="accent-primary"
-              name="afterparty"
-              checked={afterpartyChoice === "what"}
-              onChange={() => setAfterpartyChoice("what")}
-            />
-            なにそれおいしいの？
-          </label>
-          <button
-            type="button"
-            onClick={() => setAfterpartyChoice("")}
-            className={smallButtonClass}
-          >
-            選択を解除
-          </button>
-        </fieldset>
-
         <label className={sectionClass}>
-          <strong>最後に意気込みを聞かせてください！（最大160文字）</strong>
+          <strong>Iconic Line（ひとこと）</strong>
           <textarea
             className={`${fieldClass} min-h-[110px] resize-y`}
-            value={message}
-            maxLength={160}
-            rows={4}
-            onChange={(event) => setMessage(event.target.value)}
-            placeholder="自由にメッセージを入力してください"
+            value={iconicLine}
+            maxLength={100}
+            rows={CARD_DRAWING.iconicLine.maxLines}
+            onChange={(event) => setIconicLine(event.target.value)}
+            placeholder="あなたらしい一言を入力してください"
           />
-          <small>{message.length}/160文字・自動改行（表示は最大4行）</small>
+          <small>{iconicLine.length}/100文字・自動改行（表示は最大{CARD_DRAWING.iconicLine.maxLines}行）</small>
         </label>
 
         <fieldset className={fieldsetClass}>

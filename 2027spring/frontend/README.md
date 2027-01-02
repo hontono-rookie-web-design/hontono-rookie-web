@@ -78,9 +78,14 @@ SPステージは本戦とは独立しており、`EVENT_PHASE_SP` により制�
 
 ## 参加表明カード
 
-- `/participation-card` は歌い手祭り2026冬の仮素材を使用する。正式版の公開前にページとトップの注意書きを確認する。画像（PNG・JPEG・WebP、5MB以下）はブラウザ内だけで処理する。
-- 正式素材は `public/participation-card/` に別名で配置し、`src/config/participationCard.ts` のパス、幅・高さ（現在1200×1600）、保存名、注意書きを更新する。仮デザインの表記・選択肢・メタデータも見直す。
-- `src/app/participation-card/CardEditor.tsx` のプロフィール枠（中心272,391、半径222,208）、プラットフォームと各チェック位置、`renderCard` と `drawMessage` の文字位置・領域・フォントサイズ・中央揃えを新素材に合わせる。描画順は背景、プロフィール画像、文字とチェック。初期色は `globals.css` の `--color-card-default-text` と `--color-card-default-mark` を6桁のHEXで指定する。
+`/participation-card` は本当のルーキー祭り2026秋の `public/participation-card/template.png`（480 × 639）を仮使用している。2027春の正式デザインは未確定。入力内容とプロフィール画像（PNG・JPEG・WebP、5MB以下）はブラウザ内で処理する。
+
+正式素材の承認後は次の手順で差し替える。
+
+1. `public/participation-card/` に新しいPNGを別名で配置し、`src/config/participationCard.ts` の `CARD_TEMPLATE` でパス、原寸、保存名、トップと作成ページ共通の注意書きを更新する。ページのメタデータと保存ボタンの仮デザイン表記も確認する。
+2. 新素材の原寸に合わせて、同ファイルの `CARD_OPTIONS` で選択肢とチェック位置、`CARD_DRAWING` でプロフィール円、チェックの形状、文字位置・幅・サイズ・行間を確認する。
+3. 初期色は `src/app/globals.css` の `--color-card-default-text`（文字）と `--color-card-default-mark`（チェック）に6桁のHEXで指定し、`src/app/participation-card/CardEditor.tsx` の代替色も合わせる。画面の明暗にかかわらず、色を変更すると文字とチェックに同じ色が適用され、リセットすると各初期色に戻る。
+4. トップの見本、作成ページのプレビュー、保存したPNGを比較する。特にOB期数、「その他」、ひとことの折り返しを文字サイズ70%・100%・130%で確認する。
 
 ## ローカル確認
 
