@@ -11,12 +11,15 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-インストール後は次の検証に認証情報・外部通信は不要。既存の集計テストは data/ 内のテスト用 JSON を使い、test/test_spring_integration.py は合成データとモックで検証する。
+現段階では自動テストファイルを含めていません。
+
+Pythonコードの構文確認は、認証情報や外部通信なしで実行できます。
 
 ```sh
-python -m compileall -q lib scripts test
-python -m pytest -q -p no:cacheprovider
+python -m compileall -q lib scripts
 ```
+
+外部サービスとの連携確認は、開発用リソースと権限の確認後に実施してください。本番データや本番リソースを検証目的で変更しないでください。
 
 ## 環境別設定
 

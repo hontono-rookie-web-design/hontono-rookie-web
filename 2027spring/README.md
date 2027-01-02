@@ -5,7 +5,7 @@
 ## 開発
 
 - frontend/src/app はページ、src/components は UI、src/config は表示条件、src/lib はシートの読み込みと変換、public は静的素材。Vite・Vinext・Cloudflare の設定は frontend 直下にある。
-- backend/config は環境別 YAML、lib は共通処理、scripts は運用入口、test は pytest、data のテスト用 JSON は集計検証用。[Python 3.12 のセットアップ、検証、運用手順](backend/README.md)を参照。
+- backend/config は環境別 YAML、lib は共通処理、scripts は運用入口、data は集計処理で使用するデータを管理します。[Python 3.12 のセットアップ、検証、運用手順](backend/README.md)を参照。
 - リポジトリ直下の .github/workflows/frontend_check.yml が共通 CI。workflow-templates は GitHub Actions の実行対象外。
 
 ### フロントエンド（Node.js 24）
