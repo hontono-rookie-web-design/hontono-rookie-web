@@ -33,9 +33,10 @@
 
 /* 未移行のコンポーネントでも同じ変数名を使えるよう、常に出力する。 */
 @theme static {
-  /* 仮テンプレートの描画色（6桁のHEX形式。画面の明暗に依存しない） */
-  --color-card-default-text: #222222;
-  --color-card-default-mark: #ff0208;
+  /* Keep the provisional Rookie card colors fixed across themes (six-digit HEX).
+     ルーキーの仮テンプレートの描画色は、画面の明暗にかかわらず固定する（6桁のHEX）。 */
+  --color-card-default-text: #42210b;
+  --color-card-default-mark: #c34732;
 
   /* ページ、本文、補足、境界線 */
   --color-background: var(--color-base-100);
