@@ -1,0 +1,133 @@
+@import "tailwindcss";
+
+@plugin "daisyui" {
+  themes: autumn;
+}
+
+/* 2027春の素材・デザイン確定までは2026秋の配色を使用する。
+   従来の既定色は後から適用されていた bumblebee。autumn も明示指定できる。 */
+@plugin "daisyui/theme" {
+  name: "bumblebee";
+  default: true;
+  --color-primary: var(--color-amber-500);
+  --color-primary-content: var(--color-amber-950);
+  --color-secondary: var(--color-rose-900);
+  --color-secondary-content: var(--color-rose-100);
+  --color-accent: var(--color-orange-500);
+  --color-accent-content: var(--color-orange-950);
+}
+
+/* OS の設定では切り替えず、html の data-theme="dark" で明示的に有効化する。 */
+@plugin "daisyui/theme" {
+  name: "dark";
+  default: false;
+  prefersdark: false;
+  color-scheme: dark;
+  --color-primary: var(--color-amber-400);
+  --color-primary-content: var(--color-amber-950);
+  --color-secondary: var(--color-rose-300);
+  --color-secondary-content: var(--color-rose-950);
+  --color-accent: var(--color-orange-400);
+  --color-accent-content: var(--color-orange-950);
+}
+
+/* 未移行のコンポーネントでも同じ変数名を使えるよう、常に出力する。 */
+@theme static {
+  /* 仮テンプレートの描画色（6桁のHEX形式。画面の明暗に依存しない） */
+  --color-card-default-text: #222222;
+  --color-card-default-mark: #ff0208;
+
+  /* ページ、本文、補足、境界線 */
+  --color-background: var(--color-base-100);
+  --color-foreground: var(--color-base-content);
+  --color-muted: #666;
+  --color-border: #ccc;
+  --color-divider: var(--color-base-300);
+
+  /* CTAボタン */
+  --color-cta-start: var(--color-amber-400);
+  --color-cta-middle: var(--color-amber-500);
+  --color-cta-end: var(--color-orange-500);
+  --color-cta-content: var(--color-amber-950);
+
+  /* ランキング（予選・決勝・SPの既存の順位表示に合わせる） */
+  --color-rank-gold: var(--color-yellow-100);
+  --color-rank-silver: var(--color-gray-200);
+  --color-rank-bronze: var(--color-orange-100);
+  --color-rank-content: var(--color-gray-800);
+
+  /* カードと操作状態 */
+  --color-card-background: var(--color-base-100);
+  --color-hover: var(--color-base-200);
+  --color-active: var(--color-base-300);
+  --color-video-shadow: rgb(0 0 0 / 50%);
+  --color-video-shadow-hover: rgb(0 0 0 / 15%);
+}
+
+[data-theme="dark"] {
+  --color-muted: var(--color-gray-300);
+  --color-border: var(--color-gray-600);
+  --color-rank-gold: var(--color-yellow-900);
+  --color-rank-silver: var(--color-gray-700);
+  --color-rank-bronze: var(--color-orange-900);
+  --color-rank-content: var(--color-gray-50);
+  --color-video-shadow: rgb(0 0 0 / 65%);
+  --color-video-shadow-hover: rgb(0 0 0 / 35%);
+}
+
+body {
+  font-family: var(--font-noto-sans-jp), sans-serif;
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+}
+
+/* FE10: スクロールバーの幅を確保し、スクロール中のみ表示する */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  scrollbar-gutter: stable;
+}
+
+html.is-scrolling {
+  scrollbar-color: color-mix(in oklab, var(--color-foreground) 45%, transparent) transparent;
+}
+
+/* 標準のスクロールバー指定に対応していないブラウザ向けの代替スタイル */
+@supports not (scrollbar-color: auto) {
+  html::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  html::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  html::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 9999px;
+  }
+
+  html.is-scrolling::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--color-foreground) 45%, transparent);
+  }
+}
+
+/* 動画カードと読み込み中の枠を揃え、狭い列でも投稿者名まで表示する。 */
+@utility video-card-frame {
+  @apply relative flex aspect-square min-h-min min-w-0 flex-col overflow-hidden rounded-[5px] border border-border bg-card-background p-[10px];
+  box-shadow: 0 4px 10px var(--color-video-shadow);
+}
+
+/* 旧スケルトンの光が流れるアニメーションをテーマ色で再現する。 */
+@utility video-placeholder {
+  background: linear-gradient(90deg, var(--color-active) 25%, var(--color-hover) 50%, var(--color-active) 75%);
+  background-size: 200% 100%;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: video-loading 1.5s infinite;
+  }
+}
+
+@keyframes video-loading {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
