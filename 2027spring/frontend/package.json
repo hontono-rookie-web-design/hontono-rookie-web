@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && npm run validate:prerender",
+    "validate:prerender": "node scripts/validate-prerender.mjs",
+    "test": "node --test test/*.test.mjs",
     "dev": "vite dev --port 3000",
     "start": "vite preview",
     "lint": "eslint",
